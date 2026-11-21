@@ -26,7 +26,7 @@ def render_blocks_text(blocks: tuple[Block, ...]) -> str:
             lines.append(f"{block.label} = {block.value}")
         elif block.kind is BlockKind.WARNING:
             lines.append(f"- {block.text}")
-        elif block.kind is BlockKind.ROUND_CHART:
+        elif block.kind in {BlockKind.ROUND_CHART, BlockKind.YOKE_CHART}:
             continue  # dibujo: solo en el PDF
         else:
             lines.append(block.text)
@@ -50,6 +50,8 @@ def render_document_text(document: PatternDocument) -> str:
             lines.extend(" | ".join(row) for row in block.rows)
         elif block.kind is BlockKind.SCHEMATIC or block.kind is BlockKind.PAGE_BREAK:
             continue
+        elif block.kind is BlockKind.YOKE_CHART:
+            continue  # dibujo: solo en el PDF
         elif block.kind is BlockKind.COLORWORK_CHART:
             lines.extend(chart_text_lines(document.colorwork_charts[int(block.text)], document.language))
         else:

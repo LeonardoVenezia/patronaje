@@ -26,8 +26,8 @@ from engine.blocks import (
 from engine.colorwork import ColorworkChart, color_name
 from engine.garments.panels import build_panel, panel_for, texture_motif
 from engine.i18n import has_key, t
-from engine.ir import Pattern, Step
-from engine.multisize import format_values, merge_size_blocks, size_note
+from engine.ir import Pattern, Section, Step
+from engine.multisize import NOT_APPLICABLE, format_values, merge_size_blocks, size_note
 from engine.rounding import round_half_up
 from engine.sizes import BODY_SIZES
 from engine.spec import Technique, YarnWeight, resolve_gauge
@@ -83,6 +83,8 @@ class PatternDocument:
     # Graficos de jacquard (BlockKind.COLORWORK_CHART) y su paleta (#rrggbb).
     colorwork_charts: tuple[ColorworkChart, ...] = ()
     palette: tuple[str, ...] = ()
+    # Grafico completo del canesu (BlockKind.YOKE_CHART), si hay guardas.
+    yoke_overview: YokeOverview | None = None
 
 
 def _kinds(patterns: list[Pattern]) -> set[StitchKind]:
@@ -181,6 +183,151 @@ def growth_rounds(steps: tuple[Step, ...]) -> list[Step]:
     return grow
 
 
+# ---------------------------------------------------------------------------
+# Grafico completo del canesu (yoke): datos derivados de la IR de cada talle.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class YokeRound:
+    """Una vuelta del canesu tal como se teje (numero del texto)."""
+
+    number: int
+    kind: str  # "plain" | "increase" | "chart"
+    chart: int  # numero de grafico de la guarda; 0 si no es guarda
+
+
+@dataclass(frozen=True)
+class YokeBandInfo:
+    """Una guarda de jacquard con su lugar en el canesu y sus medidas."""
+
+    number: int  # numero de grafico
+    motif: str
+    first_round: int
+    last_round: int
+    rapport: int  # puntos de la repeticion
+    height_rows: int
+    height_cm: float
+    repeat_cm: float  # ancho de una repeticion
+    repeats: tuple[int, ...]  # repeticiones por talle; 0 si el talle no la lleva
+    round_stitches: tuple[int, ...]  # puntos de la primera vuelta de la guarda
+
+
+@dataclass(frozen=True)
+class YokeOverview:
+    rounds: tuple[YokeRound, ...]
+    bands: tuple[YokeBandInfo, ...]
+    drawn: int  # indice del talle del dibujo (el del esquema)
+
+
+def _yoke_section_of(pattern: Pattern) -> Section | None:
+    return next((s for s in pattern.sections if s.id == "yoke"), None)
+
+
+def _chart_number(step: Step) -> int:
+    return int(dict(step.note_params)["n"])
+
+
+def _yoke_overview(
+    patterns: list[Pattern], colorwork: list[ColorworkChart], chosen: int
+) -> YokeOverview | None:
+    """Datos del grafico completo del canesu. Las vueltas son las del talle
+    dibujado; las repeticiones y los conteos, de todos los talles."""
+    base = patterns[0]
+    if base.meta.family != "yoke" or not colorwork:
+        return None
+    drawn = patterns[chosen]
+    yoke = _yoke_section_of(drawn)
+    if yoke is None:
+        return None
+    rounds: list[YokeRound] = []
+    for step in yoke.steps:
+        if step.note_key == "pattern.note.increase_yoke":
+            rounds.append(YokeRound(step.number, "increase", 0))
+        elif step.note_key == "pattern.note.yoke_chart":
+            rounds.append(YokeRound(step.number, "chart", _chart_number(step)))
+        else:
+            rounds.append(YokeRound(step.number, "plain", 0))
+    gauge = resolve_gauge(base.params)
+    bands: list[YokeBandInfo] = []
+    for chart in colorwork:
+        first = last = 0
+        for step in yoke.steps:
+            if step.note_key == "pattern.note.yoke_chart" and _chart_number(step) == chart.number:
+                if not first:
+                    first = step.number
+                last = step.number
+        if not first:
+            continue
+        repeats: list[int] = []
+        round_sts: list[int] = []
+        for pattern in patterns:
+            section = _yoke_section_of(pattern)
+            found = next(
+                (
+                    s
+                    for s in (section.steps if section else ())
+                    if s.note_key == "pattern.note.yoke_chart" and _chart_number(s) == chart.number
+                ),
+                None,
+            )
+            repeats.append(int(dict(found.note_params)["reps"]) if found else 0)
+            round_sts.append(found.stitch_count_end if found else 0)
+        bands.append(
+            YokeBandInfo(
+                number=chart.number,
+                motif=chart.motif,
+                first_round=first,
+                last_round=last,
+                rapport=chart.width,
+                height_rows=chart.height,
+                height_cm=gauge.cm_for_rows(chart.height),
+                repeat_cm=gauge.cm_for_stitches(chart.width),
+                repeats=tuple(repeats),
+                round_stitches=tuple(round_sts),
+            )
+        )
+    if not bands:
+        return None
+    return YokeOverview(rounds=tuple(rounds), bands=tuple(bands), drawn=chosen)
+
+
+def _band_table(overview: YokeOverview, language: str, unit: str, units: str) -> tuple[tuple[str, ...], ...]:
+    """Tabla de repeticiones y medidas de cada guarda (una fila por guarda)."""
+
+    def values(numbers: tuple[int, ...]) -> str:
+        return format_values(tuple(str(n) if n else NOT_APPLICABLE for n in numbers))
+
+    rows: list[tuple[str, ...]] = [
+        (
+            t("doc.band", language),
+            t("doc.band_rapport", language),
+            t("doc.band_repeats", language),
+            t("doc.band_round_sts", language),
+            f"{t('doc.band_height', language)} ({unit})",
+            f"{t('doc.band_width', language)} ({unit})",
+        )
+    ]
+    for band in overview.bands:
+        name = t(
+            "chart.colorwork_title",
+            language,
+            n=band.number,
+            name=t(f"colorwork.motif.{band.motif}", language),
+        )
+        rows.append(
+            (
+                name,
+                str(band.rapport),
+                values(band.repeats),
+                values(band.round_stitches),
+                _length(band.height_cm, units),
+                _length(band.repeat_cm, units),
+            )
+        )
+    return tuple(rows)
+
+
 # Piezas rectangulares que se tejen enteras en el punto base: se dibuja el
 # grafico del punto si no es liso (jersey, bobo, pb, pa...).
 _ROW_CHART_FAMILIES = {
@@ -240,6 +387,7 @@ def build_document(
     language = lang or base.params.idioma
     units = base.params.unidades
     unit = t(f"unit.{units}", language)
+    gauge = resolve_gauge(base.params)
     multi = len(patterns) > 1
     sizes = [p.meta.size for p in patterns]
     title = t(base.meta.title_key, language)
@@ -310,12 +458,34 @@ def build_document(
         from engine.garments.yoke import yoke_bands
 
         colorwork = [band.chart for band in yoke_bands(base.spec, base.params)]
+    # Grafico completo del canesu: todas las guardas en su lugar (una pagina).
+    overview = _yoke_overview(patterns, colorwork, chosen)
     # Amigurumi al crochet: el dibujo de los aumentos (donde va cada punto).
     if base.meta.family == "amigurumi" and is_crochet and base.sections:
         heading("doc.charts")
         blocks.append(Block(BlockKind.ROUND_CHART, base.sections[0].id))
         line(t("doc.round_chart_note", language, pieces=", ".join(_round_chart_pieces(base, language))))
-    if colorwork and not charts and c2c is None:
+    if overview is not None:
+        blocks.append(Block(BlockKind.PAGE_BREAK, ""))
+        heading("doc.charts")
+        blocks.append(Block(BlockKind.YOKE_CHART, ""))
+        line(t("doc.yoke_chart_note", language, size=sizes[chosen]))
+        line(t("doc.yoke_repeat_table", language))
+        blocks.append(Block(BlockKind.TABLE, "", rows=_band_table(overview, language, unit, units)))
+        first_band = overview.bands[0]
+        drawn_reps = first_band.repeats[overview.drawn]
+        line(
+            t(
+                "doc.repeat_example",
+                language,
+                w=first_band.rapport,
+                cm=_length(gauge.cm_for_stitches(first_band.round_stitches[overview.drawn]), units),
+                sts=first_band.round_stitches[overview.drawn],
+                n=drawn_reps,
+                unit=unit,
+            )
+        )
+    if colorwork and not charts and c2c is None and overview is None:
         heading("doc.charts")
     for index, chart in enumerate(colorwork if c2c is None else []):
         blocks.append(Block(BlockKind.COLORWORK_CHART, str(index)))
@@ -331,6 +501,11 @@ def build_document(
                 fg=chr(65 + chart.contrast),
             )
         )
+        band = next((b for b in overview.bands if b.number == chart.number), None) if overview else None
+        if band is not None:
+            line(t("chart.colorwork_context", language, a=band.first_round, b=band.last_round))
+    if overview is not None:
+        line(t("doc.chart_direction", language))
 
     # 2. Descripcion.
     heading("doc.description")
@@ -368,6 +543,14 @@ def build_document(
     if techniques:
         rows.append((t("doc.techniques", language), ", ".join(techniques)))
     blocks.append(Block(BlockKind.TABLE, "", rows=tuple(rows)))
+    # Advertencias del patron: arriba, junto a la ficha, donde se decide si tejer.
+    seen: set[str] = set()
+    for pattern in patterns:
+        for warning in pattern.warnings:
+            text = t(warning.message_key, language, **warning.params)
+            if text not in seen:
+                seen.add(text)
+                blocks.append(Block(BlockKind.WARNING, text))
 
     # 4. Tabla de talles y medidas (prendas).
     if multi:
@@ -385,6 +568,8 @@ def build_document(
             table.append((label, *values))
         blocks.append(Block(BlockKind.TABLE, "", rows=tuple(table)))
         line(t("doc.size_choice", language))
+        if base.meta.family == "yoke":
+            line(t("doc.measure_note_yoke", language))
 
     # 5. Materiales.
     heading("doc.materials")
@@ -425,7 +610,6 @@ def build_document(
 
     # 6. Muestra.
     heading("doc.gauge")
-    gauge = resolve_gauge(base.params)
     tool = base.materials.hook_mm if is_crochet else base.materials.needle_mm
     stitch_key = "doc.gauge_stitch_crochet" if is_crochet else "doc.gauge_stitch_knit"
     if base.meta.family == "crochet_motif":  # el motor mide el motivo en pb
@@ -477,13 +661,8 @@ def build_document(
     if multi:
         line(size_note(sizes, language))
     line(t("doc.yarn_substitution", language))
-    seen: set[str] = set()
-    for pattern in patterns:
-        for warning in pattern.warnings:
-            text = t(warning.message_key, language, **warning.params)
-            if text not in seen:
-                seen.add(text)
-                blocks.append(Block(BlockKind.WARNING, text))
+    if overview is not None:
+        line(t("doc.colorwork_vocab", language))
 
     # 10. Instrucciones.
     heading("pattern.instructions")
@@ -516,6 +695,7 @@ def build_document(
         charts=tuple(charts),
         colorwork_charts=tuple(colorwork),
         palette=base.materials.colors,
+        yoke_overview=overview,
         version=ENGINE_VERSION,
         date=when,
         language=language,

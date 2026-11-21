@@ -9,7 +9,15 @@ from engine.garments import generate
 from engine.i18n import t
 from engine.multisize import format_values, merge_size_blocks, project_to_size, split_numbers
 from engine.sizes import BODY_SIZES
-from engine.spec import Category, Construction, GarmentSpec, PatternParams, Technique
+from engine.spec import (
+    Category,
+    Colorwork,
+    ColorworkType,
+    Construction,
+    GarmentSpec,
+    PatternParams,
+    Technique,
+)
 
 SIZES = list(BODY_SIZES)
 _UNION = {BlockKind.GLOSSARY, BlockKind.WARNING}
@@ -30,6 +38,12 @@ GARMENTS = [
         tecnica=Technique.CIRCULAR,
         construccion=Construction.RAGLAN_TOP_DOWN,
         texturas=[{"textura": "cables"}],
+    ),
+    GarmentSpec(
+        categoria=Category.PULLOVER,
+        tecnica=Technique.CIRCULAR,
+        construccion=Construction.YOKE,
+        colorwork=Colorwork(tipo=ColorworkType.FAIR_ISLE, paleta=["#ffffff", "#9a7cc0"]),
     ),
 ]
 

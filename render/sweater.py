@@ -60,24 +60,26 @@ def _dim(
     return parts
 
 
-def _yoke_band_stripes(pattern: Pattern, depth_cm: float) -> list[tuple[float, float, str]]:
-    """(desde cm, hasta cm, color) de cada guarda de jacquard del canesu."""
+def _yoke_band_stripes(pattern: Pattern, depth_cm: float) -> list[tuple[float, float, str, int]]:
+    """(desde cm, hasta cm, color, numero de grafico) de cada guarda."""
     yoke = next((s for s in pattern.sections if s.id == "yoke"), None)
     if yoke is None or not yoke.steps:
         return []
     colors = pattern.materials.colors
     rows = len(yoke.steps)
-    stripes: list[tuple[float, float, str]] = []
+    stripes: list[tuple[float, float, str, int]] = []
     for index, step in enumerate(yoke.steps):
         if step.note_key != "pattern.note.yoke_chart":
             continue
-        contrast = ord(dict(step.note_params).get("fg", "B")) - 65
+        params = dict(step.note_params)
+        contrast = ord(params.get("fg", "B")) - 65
+        number = int(params["n"])
         color = swatch(colors[contrast], contrast) if 0 <= contrast < len(colors) else STROKE
         y0, y1 = depth_cm * index / rows, depth_cm * (index + 1) / rows
-        if stripes and stripes[-1][2] == color and abs(stripes[-1][1] - y0) < 1e-9:
-            stripes[-1] = (stripes[-1][0], y1, color)
+        if stripes and stripes[-1][2] == color and stripes[-1][3] == number and abs(stripes[-1][1] - y0) < 1e-9:
+            stripes[-1] = (stripes[-1][0], y1, color, number)
         else:
-            stripes.append((y0, y1, color))
+            stripes.append((y0, y1, color, number))
     return stripes
 
 
@@ -163,12 +165,16 @@ def render_sweater_svg(pattern: Pattern, lang: str, *, values: bool) -> str:
         rects = [
             f'<rect x="{_f(x0)}" y="{_f(p(0, y0)[1])}" width="{_f(x1 - x0)}" '
             f'height="{_f(max(1.0, (y1 - y0) * scale))}" fill="{color}" fill-opacity="0.75"/>'
-            for y0, y1, color in stripes
+            for y0, y1, color, _number in stripes
         ]
         parts += clip_group("yoke-bands", f'<path d="{d}"/>', rects)
         parts.append(
             f'<path d="{d}" fill="none" stroke="{STROKE}" stroke-width="1.8" stroke-linejoin="round"/>'
         )
+        for y0, y1, _color, number in stripes:  # G2, G3...: el numero del grafico
+            parts.append(
+                label(x0 - 10, (p(0, y0)[1] + p(0, y1)[1]) / 2 + 4, f"G{number}", size=10, weight="700", anchor="end")
+            )
     if cardigan:  # abertura del frente con su tapa de botones
         top_y, hem_y = p(0, neck_bottom)[1], p(0, body_len)[1]
         band = 1.5 * scale
@@ -237,6 +243,8 @@ def render_sweater_svg(pattern: Pattern, lang: str, *, values: bool) -> str:
         for row in range((len(entries) + 3) // 4)
     ]
     tail = [caption(WIDTH, HEIGHT - 20, t("schematic.caption", lang))]
+    if stripes:
+        tail.insert(0, caption(WIDTH, HEIGHT - 34, t("chart.yoke_bands_note", lang, n=stripes[0][3])))
     return svg_document(
         WIDTH, HEIGHT, title, t("pattern.schematic", lang), head + parts + legend + tail
     )

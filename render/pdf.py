@@ -36,7 +36,7 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
 from reportlab.platypus.doctemplate import BaseDocTemplate  # type: ignore[import-untyped]
 
 try:
-    from svglib.svglib import svg2rlg  # type: ignore[import-untyped]
+    from svglib.svglib import svg2rlg
 except Exception:  # pragma: no cover - fallback si svglib no esta instalado
     svg2rlg = None  # type: ignore[assignment]
 
@@ -49,6 +49,7 @@ from render.chart import render_stitch_chart_svg
 from render.colorwork import render_colorwork_chart_svg
 from render.schematic import render_schematic_svg
 from render.toy import render_round_chart_svg
+from render.yoke_chart import render_yoke_overview_svg
 
 Paper = Literal["A4", "Letter"]
 
@@ -343,7 +344,18 @@ def render_document_pdf(
     def add(flowable: Flowable) -> None:
         (section if section else story).append(flowable)
 
-    for block in document.blocks:
+    def pop_heading() -> Paragraph | None:
+        if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1":
+            return story.pop()
+        return None
+
+    chart_blocks = [
+        i for i, b in enumerate(document.blocks) if b.kind is BlockKind.COLORWORK_CHART
+    ]
+    blocks = document.blocks
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
         kind = block.kind
         if kind is BlockKind.PAGE_BREAK:
             flush()
@@ -364,16 +376,18 @@ def render_document_pdf(
         elif kind is BlockKind.TABLE:
             flush()
             header = len(block.rows) > 1 and len(block.rows[0]) > 2
-            column = highlight + 1 if header and highlight is not None else None
+            # Solo la tabla de talles tiene una columna por talle.
+            sized = header and tuple(block.rows[0][1:]) == document.sizes
+            column = highlight + 1 if sized and highlight is not None else None
             table = _table(block.rows, width, styles, header=header, highlight_col=column, print_mode=print_mode)
-            heading = story.pop() if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1" else None
+            heading = pop_heading()
             story.append(KeepTogether([heading, table] if heading is not None else [table]))
             story.append(Spacer(1, 4))
         elif kind is BlockKind.SCHEMATIC:
             flush()
             drawing = _drawing(document.schematic, lang, width, doc.height * 0.7, letters_only=multi)
             if drawing is not None:
-                heading = story.pop() if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1" else None
+                heading = pop_heading()
                 story.append(KeepTogether([heading, drawing] if heading is not None else [drawing]))
         elif kind is BlockKind.CHART:
             flush()
@@ -381,23 +395,72 @@ def render_document_pdf(
             svg = render_stitch_chart_svg(chart, repeats=2, lang=lang, in_the_round=True)
             drawing = _svg_drawing(svg, width * 0.8, doc.height * 0.5)
             if drawing is not None:
-                heading = story.pop() if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1" else None
+                heading = pop_heading()
                 story.append(KeepTogether([heading, drawing] if heading is not None else [drawing]))
         elif kind is BlockKind.ROUND_CHART:
             flush()
-            svg = render_round_chart_svg(document.schematic, block.text, lang)
-            drawing = _svg_drawing(svg, width * 0.8, doc.height * 0.6) if svg else None
+            round_svg = render_round_chart_svg(document.schematic, block.text, lang)
+            drawing = _svg_drawing(round_svg, width * 0.8, doc.height * 0.6) if round_svg else None
             if drawing is not None:
-                heading = story.pop() if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1" else None
+                heading = pop_heading()
+                story.append(KeepTogether([heading, drawing] if heading is not None else [drawing]))
+        elif kind is BlockKind.YOKE_CHART:
+            flush()
+            drawing = None
+            if document.yoke_overview is not None:
+                svg = render_yoke_overview_svg(
+                    document.yoke_overview,
+                    document.colorwork_charts,
+                    document.palette,
+                    lang=lang,
+                )
+                drawing = _svg_drawing(svg, width, doc.height * 0.78)
+            if drawing is not None:
+                heading = pop_heading()
                 story.append(KeepTogether([heading, drawing] if heading is not None else [drawing]))
         elif kind is BlockKind.COLORWORK_CHART:
+            # Gráficos individuales de a dos por fila, con su texto al pie y
+            # una sola leyenda general (la del gráfico completo del canesú).
             flush()
-            colorwork = document.colorwork_charts[int(block.text)]
-            svg = render_colorwork_chart_svg(colorwork, document.palette, lang=lang)
-            drawing = _svg_drawing(svg, width * 0.85, doc.height * 0.45)
-            if drawing is not None:
-                heading = story.pop() if story and isinstance(story[-1], Paragraph) and story[-1].style.name == "H1" else None
-                story.append(KeepTogether([heading, drawing] if heading is not None else [drawing]))
+            cells: list[list[Flowable]] = []
+            while index < len(blocks) and blocks[index].kind is BlockKind.COLORWORK_CHART:
+                colorwork = document.colorwork_charts[int(blocks[index].text)]
+                svg = render_colorwork_chart_svg(colorwork, document.palette, lang=lang, legend=False)
+                drawing = _svg_drawing(svg, width * 0.47 - 8, doc.height * 0.3)
+                captions: list[Flowable] = []
+                index += 1
+                if index - 1 != chart_blocks[-1]:  # notas de este gráfico
+                    while index < len(blocks) and blocks[index].kind is BlockKind.LINE:
+                        captions.append(
+                            Paragraph(
+                                _highlight(blocks[index].text, highlight, document.sizes, lang),
+                                styles["note"],
+                            )
+                        )
+                        index += 1
+                if drawing is not None:
+                    cells.append([drawing, *captions])
+                else:
+                    story.extend(captions)
+            if cells:
+                rows = [
+                    cells[i : i + 2] + [""] * (i + 2 - len(cells)) for i in range(0, len(cells), 2)
+                ]
+                grid = Table(
+                    rows,
+                    colWidths=[width / 2] * 2,
+                    style=[
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                        ("TOPPADDING", (0, 0), (-1, -1), 0),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ],
+                )
+                heading = pop_heading()
+                story.append(KeepTogether([heading, grid] if heading is not None else [grid]))
+                story.append(Spacer(1, 4))
+            continue  # el indice ya avanzo dentro del while
         elif kind in {BlockKind.STEP, BlockKind.REPEAT}:
             add(Paragraph("• " + _highlight(block.text, highlight, document.sizes, lang), styles["step"]))
         elif kind is BlockKind.WARNING:
@@ -408,6 +471,7 @@ def render_document_pdf(
             add(Paragraph(f"<b>{_esc(block.label or '')}</b> = {_esc(block.value or '')}", styles["body"]))
         elif kind in {BlockKind.LINE, BlockKind.SUBTITLE}:
             add(Paragraph(_highlight(block.text, highlight, document.sizes, lang), styles["body"]))
+        index += 1
     flush()
 
     doc.build(story, canvasmaker=_numbered_canvas(document, designer))

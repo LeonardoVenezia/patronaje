@@ -447,7 +447,7 @@ def _cuff(side: str, plan: SetInPlan) -> Section:
         )
     return Section(
         id=f"cuff_{side}",
-        name_key="section.cuff",
+        name_key=f"section.cuff_{side}",
         mode="flat",
         steps=tuple(steps),
         start_stitches=0,

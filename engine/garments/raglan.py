@@ -688,7 +688,7 @@ def _cuff_section(side: str, plan: RaglanPlan) -> Section:
     )
     return Section(
         id=f"cuff_{side}",
-        name_key="section.cuff",
+        name_key=f"section.cuff_{side}",
         mode="round",
         steps=steps,
         start_stitches=plan.cuff_sts,

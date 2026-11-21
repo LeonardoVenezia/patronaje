@@ -37,6 +37,7 @@ from engine.stitches.kinds import StitchKind
 from engine.text import render_document_text, render_pattern_text
 from render.colorwork import render_colorwork_chart_svg
 from render.pdf import render_pattern_pdf
+from render.yoke_chart import render_yoke_overview_svg
 
 PALETTE = ["#f2eee0", "#1f3a5f", "#b03a2e"]
 
@@ -207,7 +208,13 @@ def test_multisize_text_references_the_charts() -> None:
     charts_part = text[text.index("Gráficos\n") :]
     first = document.colorwork_charts[0]
     # Grafico en texto: la vuelta mas alta arriba, numero de vuelta a la derecha.
-    assert charts_part.splitlines()[2].endswith(f"  {first.height}")
+    chart_lines = charts_part.splitlines()
+    top = next(
+        i
+        for i, line in enumerate(chart_lines)
+        if line.startswith(f"Gráfico {first.number}: ") and " | " not in line
+    )
+    assert chart_lines[top + 1].endswith(f"  {first.height}")
     assert "Metraje por color" in text
     assert "A: crudo (#f2eee0)" in text
 
@@ -247,6 +254,81 @@ def test_pdf_renders_with_colorwork_charts() -> None:
     pdf = render_pattern_pdf(pattern)
     assert pdf.startswith(b"%PDF")
     assert len(pdf) > 10_000
+
+
+# --- Grafico completo del canesu (overview) ---------------------------------------
+
+
+@pytest.mark.parametrize("size", list(BODY_SIZES))
+def test_every_chart_round_divides_exactly(size: str) -> None:
+    """Para cada talle: puntos de la vuelta = repeticiones x rapport."""
+    pattern = generate(fair_isle(), PatternParams(talla=size))
+    for step in _yoke(pattern).steps:
+        if step.note_key != "pattern.note.yoke_chart":
+            continue
+        params = dict(step.note_params)
+        rapport = int(params["chart_repeat"])
+        reps = int(params["reps"])
+        assert step.consumes == rapport * reps
+        assert step.stitch_count_end == step.consumes
+
+
+def test_yoke_overview_matches_every_size() -> None:
+    from engine.blocks import BlockKind
+
+    patterns = [generate(fair_isle(), PatternParams(talla=size)) for size in BODY_SIZES]
+    document = build_document(patterns)
+    overview = document.yoke_overview
+    assert overview is not None
+    assert any(b.kind is BlockKind.YOKE_CHART for b in document.blocks)
+    # Numeracion continua de vueltas, como el texto.
+    assert [r.number for r in overview.rounds] == list(range(1, len(overview.rounds) + 1))
+    for band in overview.bands:
+        assert band.last_round - band.first_round + 1 == band.height_rows
+        numbers = {r.number for r in overview.rounds}
+        assert band.first_round in numbers and band.last_round in numbers
+        for reps, sts in zip(band.repeats, band.round_stitches, strict=True):
+            if reps:
+                assert band.rapport * reps == sts
+            else:  # el talle no lleva esta guarda
+                assert sts == 0
+
+
+def test_yoke_overview_svg_and_pdf() -> None:
+    patterns = [generate(fair_isle(), PatternParams(talla=size)) for size in BODY_SIZES]
+    document = build_document(patterns)
+    assert document.yoke_overview is not None
+    svg = render_yoke_overview_svg(
+        document.yoke_overview, document.colorwork_charts, document.palette, lang="es"
+    )
+    assert svg.startswith("<svg")
+    for rnd in document.yoke_overview.rounds:  # numeracion de vueltas visible
+        assert f">{rnd.number}</text>" in svg
+    for band in document.yoke_overview.bands:  # llave con la cuenta de la guarda
+        assert f"repetir {band.repeats[document.yoke_overview.drawn]} veces" in svg
+    assert "Referencias" in svg
+    pdf = render_pattern_pdf(patterns[2])  # el PDF del talle M, con todo el documento
+    assert pdf.startswith(b"%PDF")
+
+
+def test_yoke_document_text_explains_repeats_and_measures() -> None:
+    patterns = [generate(fair_isle(), PatternParams(talla=size)) for size in BODY_SIZES]
+    text = render_document_text(build_document(patterns))
+    assert "Repeticiones y medidas de cada guarda" in text
+    assert "Cuenta de control" in text
+    assert "Las medidas de largo (B, C) se toman desde el cuello" in text
+    assert "Va en las vueltas" in text  # cada guarda, en su lugar del canesu
+    assert "jacquard (Fair Isle)" in text  # vocabulario
+    assert "Aguja circular, en redondo" in text
+
+
+def test_cuffs_have_their_own_headings() -> None:
+    """El puño izquierdo ya no se presenta como "puño derecho" (guide por
+    seccion): cada puño tiene su encabezado."""
+    pattern = generate(fair_isle(), PatternParams(talla="M"))
+    text = render_pattern_text(pattern)
+    assert "Puño izquierdo" in text
+    assert "Puño derecho" in text
 
 
 def test_simulator_rejects_a_chart_repeat_that_does_not_fit() -> None:

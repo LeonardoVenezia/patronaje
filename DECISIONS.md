@@ -743,3 +743,59 @@ crochet y dos agujas, con esquema propio (`render/home.py`) y textos en
 - No se versionan: `.claude/` ni `.commandcode/` (configuración local de agentes), `*.tsbuildinfo` y `.hypothesis/` (artefactos), `pruebas/`, `comparaciones/`, `prueba*.pdf`, `patron*.pdf` y `patron.jpeg` (material de la usuaria).
 - Tampoco se versionan `patrones-crochet/` ni `patrones-dos-agujas/`: son PDFs de terceros descargados como referencia de formato; su propia guía prohíbe redistribuirlos. Quedan solo en local.
 - El remoto `origin` apunta a `github.com/LeonardoVenezia/beauty-pattern` y la rama publicada es `main`.
+
+## D041 — Devolución de la tejedora: gráfico completo del canesú y maquetación (2026-11-21)
+
+Fuente: `MEJORAS.md`, resumen del feedback de Marcela (tejedora experimentada)
+sobre el PDF "Pullover con canesú circular". Deficiencia principal: los
+gráficos de jacquard se mostraban sueltos, sin unirse nunca.
+
+Decisiones:
+- **Gráfico completo del canesú** (`render/yoke_chart.py`, página propia del
+  PDF): todas las guardas apiladas en su orden real con las vueltas lisas
+  (franja gris clara) y las de aumentos (gris oscuro con triángulo) entre
+  medio, sobre un sector de 2-3 repeticiones por guarda. Numeración continua
+  de vueltas a la derecha (la misma del texto), columnas numeradas al pie de
+  cada guarda, llave roja del rapport y etiqueta por guarda con la cuenta
+  "repetir N veces ... hasta completar los X pts", el alto en cm y una sola
+  leyenda general. Los datos salen de `YokeOverview`
+  (`engine/document.py`, motor, determinista): vueltas, tipo y
+  repeticiones por talle. *Alternativa descartada:* un gráfico con los
+  aumentos dentro de las guardas (ya descartada en D032: mezcla forma y
+  color).
+- **Se dibuja el talle del esquema** y se avisa: los otros talles cambian solo
+  el número de vueltas lisas, no el dibujo. *Alternativa descartada:* un
+  gráfico por talle (multiplica páginas sin información nueva).
+- **Tabla de repeticiones y medidas por guarda** (rapport, repeticiones por
+  talle en notación `a (b, c)`, puntos de la vuelta, alto y ancho de una
+  repetición) + "cuenta de control" exacta en puntos
+  (`rapport x repeticiones = puntos de la vuelta`), como pidió Marcela.
+- **Gráficos individuales de a dos por fila** en el PDF, sin leyenda propia
+  (la general está en el gráfico del canesú) y con "Va en las vueltas a-b del
+  canesú" bajo cada uno. *Alternativa descartada:* una leyenda por gráfico
+  (repetía media página, como en el PDF viejo).
+- **Esquema**: las franjas de guarda del canesú llevan la etiqueta G1, G2...
+  (el número del gráfico) al costado.
+- **Textos**: dirección top-down explicada (la prenda crece hacia abajo
+  mientras el gráfico se lee hacia arriba); vocabulario de tejedora definido
+  una vez (jacquard/Fair Isle, rapport, flotes); "Dos agujas, en redondo" ->
+  "Aguja circular, en redondo".
+- **Puños con encabezado propio** ("Puño izquierdo"/"Puño derecho") en yoke,
+  raglán, manga encajada y piezas planas: la guía humana (IA) ya no repite la
+  nota de un puño en el otro, que era el origen del "Estás tejiendo el puño
+  derecho" en el puño izquierdo.
+- **Advertencias del patrón arriba** (después de la ficha técnica), no en
+  Notas al final.
+- **Coherencia de medidas explicitada**: nota bajo la tabla de talles — B y C
+  se miden desde el cuello e incluyen el canesú; los "Control" miden solo lo
+  que se teje en esa sección (desde la axila). Los números no cambian.
+- Tests: división exacta por guarda en los 7 talles, overview consistente
+  (rapport x repeticiones = puntos, rangos de guarda), SVG con numeración y
+  llaves, texto con tabla/cuenta/vocabulario, proyección multitalle con
+  jacquard.
+
+Fuera de alcance (MEJORAS §7): reemplazar las guardas aisladas por un motivo
+continuo más parecido a la foto (decisión de diseño: requiere confirmación de
+Leo). El test `test_every_home_piece_simulates` (funda de botella, super
+bulky) estaba en rojo **antes** de este cambio; se verificó con `git stash`
+y queda como está.

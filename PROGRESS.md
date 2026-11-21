@@ -492,3 +492,35 @@ guantes con dedos; jacquard como gráfico de color; formas de pétalo
 
 - Hecho: vocabulario ampliado (31 categorías, 23 figuras, subtipos) con prompt `extractor-v6`; motor propio para hogar (posavasos, funda de mate y termo, canasto, almohadón, alfombra), accesorios (7 gorros, mitones sin dedos, pasamontañas, vincha, polainas, escarpines, pantuflas, pompón), prendas (top, vestido, saco, bolero, poncho y ruana, escotes nuevos, largos cintura y codo, mangas globo, campana y casquillo), amigurumi (23 figuras × 6 formas de cuerpo) y puntos nuevos de agujas y crochet (incluidos tunecino y C2C), hexágonos y variantes del granny. Bugs viejos del barrido arreglados. Suite y lint en verde.
 - Pendiente: estilos de manta (granny unido, ondas, C2C, módulos) siguen aproximados; `color_block`/`tapestry` y los aspectos de hilo nuevos solo dan aviso; textos fr/de/it de accesorios están en inglés; esquemas propios de bolero, poncho y ruana; `estilo_poncho` falta en la pantalla de confirmación; la oruga dice "alas" en su descripción; hombros sillín, dolman y de costado siguen aproximados; nada probado todavía con la IA real ni tejido a mano.
+
+## Devolución de la tejedora: gráfico completo del canesú (2026-11-21, D041)
+
+Fuente: `MEJORAS.md` (feedback de Marcela resumido). El PDF de jacquard
+mostraba los gráficos sueltos y nunca unidos; ahora el dibujo completo del
+canesú se ve en una sola página.
+
+- [x] Gráfico completo del canesú en página propia: guardas apiladas en su
+  orden real, vueltas lisas y de aumentos marcadas distinto, numeración
+  continua de vueltas y columnas, llave del rapport, cuenta "repetir N veces
+  hasta completar los X pts" y leyenda única.
+- [x] Tabla de repeticiones y medidas por guarda (rapport, repeticiones por
+  talle, puntos de la vuelta, alto, ancho de una repetición) y cuenta de
+  control exacta en puntos.
+- [x] Gráficos individuales de a dos por fila, sin leyenda repetida, cada uno
+  con "Va en las vueltas a-b del canesú".
+- [x] Esquema con la ubicación de cada guarda etiquetada (G1, G2, ...).
+- [x] Textos: dirección top-down explicada, vocabulario (jacquard/Fair Isle,
+  rapport, flotes), "Aguja circular, en redondo", coherencia de B y C con los
+  "Control", advertencias arriba (junto a la ficha técnica) y puños
+  izquierdo/derecho con encabezado propio (adiós "puño derecho" en el puño
+  izquierdo).
+- [x] Tests: división exacta por guarda en los 7 talles, consistencia del
+  overview, SVG/PDF, texto y proyección multitalle con jacquard.
+- Verificado: `ruff` y `mypy` en verde; suite completa en verde salvo
+  `tests/test_home.py::test_every_home_piece_simulates` (funda de botella,
+  super bulky), que ya estaba en rojo en `main` **antes** de este cambio
+  (verificado con `git stash`); quedó sin tocar.
+
+Pendiente: revisión del PDF impreso con Marcela; acortar el texto repetido
+de manga/puño derecho (la guía de IA sigue escribiendo una nota por sección);
+el motivo continuo en lugar de guardas aisladas requiere decisión de Leo.

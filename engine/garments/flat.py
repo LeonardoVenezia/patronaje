@@ -575,7 +575,7 @@ def _sections(plan: FlatPlan, gauge: Gauge, spec: GarmentSpec, params: PatternPa
             sections.append(
                 _rib_section(
                     f"cuff_{side}",
-                    "section.cuff",
+                    f"section.cuff_{side}",
                     plan.sleeve_sts,
                     plan.cuff_rows,
                     "rib_2x2",
