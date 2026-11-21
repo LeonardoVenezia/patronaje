@@ -799,3 +799,44 @@ continuo más parecido a la foto (decisión de diseño: requiere confirmación d
 Leo). El test `test_every_home_piece_simulates` (funda de botella, super
 bulky) estaba en rojo **antes** de este cambio; se verificó con `git stash`
 y queda como está.
+
+## D042 — Correcciones de render del gráfico completo (devolución 21-11-2026, MEJORAS §4)
+
+Leo revisó el gráfico unificado con un zoom y encontró tres defectos
+(`image-024b7d51.jpg`): el corchete del rapport y su etiqueta pisaban las
+celdas, los números de columna se superponían con esa etiqueta, y las vueltas
+lisas se dibujaban una por vuelta (el gráfico era mayormente espacio muerto).
+
+Causa raíz: la zona de anotación de cada guarda se reservaba en el lugar
+equivocado (arriba del bloque) y el corchete se dibujaba hacia abajo, sobre
+las filas ya dibujadas. Se reescribió el layout de `render/yoke_chart.py`
+por segmentos:
+
+- **`yoke_segments`**: particiona las vueltas en segmentos de abajo hacia
+  arriba — tramos de vueltas lisas, vueltas de aumento y guardas. Es la
+  unidad de dibujo y de test.
+- **Vueltas lisas comprimidas**: cada tramo consecutivo es una sola franja
+  etiquetada ("vueltas 19 a 26: 8 vueltas lisas"; "vuelta 13: 1 vuelta
+  lisa" si es una sola), con el rango también en los números del costado
+  (primera abajo, última arriba). El gráfico queda mayormente motivo, como
+  las referencias de Marcela.
+- **Vuelta de aumentos**: fila única rotulada ("vuelta de aumentos", con el
+  triángulo), no una celda más.
+- **Zona de anotación debajo de las celdas, reservada en la altura del
+  segmento**: primero los números de columna pegados a la cuadrícula, luego
+  el corchete rojo del rapport con su etiqueta en un nivel inferior. Nada
+  se dibuja sobre las celdas.
+- **Etiquetas de guarda atadas a su guarda**: la columna de etiquetas se
+  pegó al borde izquierdo de la cuadrícula y cada guarda angosta (cuyo
+  sector arranca más a la derecha) recibe una línea guía con punto final
+  hasta el borde de sus celdas; además ahora indica "vueltas a a b". En el
+  intento anterior flotaban a mitad de página, lejos de su guarda.
+- Celdas más grandes (18 px) y lienzo más angosto (760): imprime más grande
+  en la página.
+
+Verificación (MEJORAS §4.3): PDF renderizado a imagen y revisado a zoom
+alto con visión — corchete y etiqueta en blanco, sin tocar celdas; números
+de columna en su línea; franjas comprimidas con rango y cantidad correctos;
+guías terminando en las celdas; sin textos cortados ni superpuestos. Tests:
+los segmentos particionan las vueltas sin huecos y cada tipo de segmento
+aparece en el SVG con su numeración/rango.

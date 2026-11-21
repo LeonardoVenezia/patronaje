@@ -524,3 +524,23 @@ canesú se ve en una sola página.
 Pendiente: revisión del PDF impreso con Marcela; acortar el texto repetido
 de manga/puño derecho (la guía de IA sigue escribiendo una nota por sección);
 el motivo continuo en lugar de guardas aisladas requiere decisión de Leo.
+
+## Correcciones de render del gráfico completo (2026-11-21, D042)
+
+Fuente: `MEJORAS.md` §4 (zoom de Leo sobre el gráfico unificado,
+`image-024b7d51.jpg`). La estructura estaba bien; el render, no.
+
+- [x] Vueltas lisas comprimidas: cada tramo consecutivo es una franja
+  etiquetada ("vueltas 19 a 26: 8 vueltas lisas") con el rango en los
+  números del costado; el gráfico es mayormente motivo.
+- [x] Vuelta de aumentos: fila única rotulada con su triángulo.
+- [x] Corchete del rapport debajo de la cuadrícula, en zona reservada:
+  números de columna pegados a las celdas y corchete + etiqueta en un
+  nivel inferior. Nada se dibuja sobre las celdas.
+- [x] Etiquetas de guarda pegadas a la cuadrícula, con línea guía hasta
+  las guardas angostas y su rango de vueltas ("vueltas a a b").
+- [x] Verificación visual a zoom alto (PDF renderizado a imagen): sin
+  solapamientos ni textos cortados; franjas con rango y cantidad.
+- [x] Tests: `yoke_segments` particiona las vueltas sin huecos y cada tipo
+  de segmento aparece en el SVG con su numeración/rango; suite, `ruff` y
+  `mypy` en verde (mismo rojo preexistente de `test_home`).

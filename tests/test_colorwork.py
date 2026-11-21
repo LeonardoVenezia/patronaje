@@ -346,17 +346,36 @@ def test_yoke_overview_matches_every_size() -> None:
 
 
 def test_yoke_overview_svg_and_pdf() -> None:
+    from render.yoke_chart import yoke_segments
+
     patterns = [generate(fair_isle(), PatternParams(talla=size)) for size in BODY_SIZES]
     document = build_document(patterns)
     assert document.yoke_overview is not None
-    svg = render_yoke_overview_svg(
-        document.yoke_overview, document.colorwork_charts, document.palette, lang="es"
-    )
+    overview = document.yoke_overview
+    svg = render_yoke_overview_svg(overview, document.colorwork_charts, document.palette, lang="es")
     assert svg.startswith("<svg")
-    for rnd in document.yoke_overview.rounds:  # numeracion de vueltas visible
-        assert f">{rnd.number}</text>" in svg
-    for band in document.yoke_overview.bands:  # llave con la cuenta de la guarda
-        assert f"repetir {band.repeats[document.yoke_overview.drawn]} veces" in svg
+    segments = yoke_segments(overview.rounds)
+    # Los segmentos particionan las vueltas en orden, sin saltos ni repetidos.
+    flat = [i for _, a, b in segments for i in range(a, b)]
+    assert flat == list(range(len(overview.rounds)))
+    for kind, a, b in segments:
+        numbers = [overview.rounds[i].number for i in range(a, b)]
+        if kind == "band":  # cada vuelta de la guarda, numerada al costado
+            for n in numbers:
+                assert f">{n}</text>" in svg
+        elif kind == "increase":  # fila unica rotulada, con su numero
+            assert f">{numbers[0]}</text>" in svg
+            assert "vuelta de aumentos" in svg
+        elif len(numbers) == 1:  # franja comprimida de una vuelta lisa
+            assert f">{numbers[0]}</text>" in svg
+            assert "1 vuelta lisa" in svg
+        else:  # franja comprimida: el rango y la cantidad de vueltas que cubre
+            assert f"vueltas {numbers[0]} a {numbers[-1]}" in svg
+            assert f": {len(numbers)} vueltas lisas" in svg
+            assert f">{numbers[0]}</text>" in svg and f">{numbers[-1]}</text>" in svg
+    for band in overview.bands:  # llave con la cuenta de la guarda
+        assert f"repetir {band.repeats[overview.drawn]} veces" in svg
+        assert f"vueltas {band.first_round} a {band.last_round}" in svg
     assert "Referencias" in svg
     pdf = render_pattern_pdf(patterns[2])  # el PDF del talle M, con todo el documento
     assert pdf.startswith(b"%PDF")

@@ -13,8 +13,9 @@ Archivos de referencia (si están disponibles junto a este brief):
 | `file-5d232aff.pdf` | PDF generado por la app: "Pullover con canesú circular", 10 páginas, talles XS a 3XL |
 | `image-b4f56988.jpg` | Referencia (Google Lens): foto de una muestra jacquard blanco y malva con su gráfico de cuadrícula al lado |
 | `image-2c575b8b.jpg` | Referencia (Pinterest, "Jacquardmuster"): fotos de muestras jacquard, cada una con su gráfico completo al costado |
-| `image-cd9f55c2.jpg` | Captura de cómo la app muestra hoy los gráficos: uno debajo del otro, separados (Gráfico 2 zigzag, Gráfico 3 rombos, etc.) |
+| `image-cd9f55c2.jpg` | Captura de cómo la app mostraba antes los gráficos: uno debajo del otro, separados (Gráfico 2 zigzag, Gráfico 3 rombos, etc.) |
 | `image-280f3763.jpg` | Ejemplo que mandó Marcela como modelo a seguir: diagrama completo de un top a crochet, con la forma de la prenda, todos los puntos dibujados y flechas de medidas |
+| `image-024b7d51.jpg` | Captura del nuevo gráfico unificado del canesú con los defectos de render de la sección 4: corchete rojo y números encimados, vueltas lisas dibujadas una por una |
 
 ## 2. Qué funciona (no romper)
 
@@ -31,6 +32,7 @@ Conservar:
 - Instrucciones por secciones (cuello, canesú, separación, cuerpo, mangas, puños, terminación) con la sintaxis "XS (S, M, L, XL, 2XL, 3XL)" y el conteo de puntos entre corchetes al final de cada paso.
 - Líneas de "Control: esta parte mide aprox. X cm".
 - Aclaración de que el motivo es original y no copia el dibujo exacto de la foto.
+- El gráfico unificado del canesú ya implementado: la idea está bien (guardas apiladas en su orden, sector con la repetición marcada, numeración de columnas y vueltas). Lo que falla es el render: ver sección 4.
 
 Marcela también pidió una pieza más: ver cómo se unen las partes (ver sección 3).
 
@@ -72,9 +74,9 @@ Problemas concretos:
 **A. Gráfico unificado del canesú ("diagrama completo")** (prioridad máxima)
 
 - Un solo gráfico, en una página propia, con todas las guardas apiladas en su orden real, de abajo hacia arriba (o de arriba hacia abajo si se decide mostrar la dirección de tejido, ver C).
-- Incluir también las vueltas lisas y las vueltas de aumentos entre guardas, marcadas con un símbolo distinto (por ejemplo una franja gris con la leyenda "vueltas lisas" o "aumentos").
-- Dibujar el ancho real de un **sector**: como mínimo una repetición completa más una repetición parcial, o tres repeticiones como en el ejemplo de Marcela, con llaves o corchetes que marquen "repetir X veces hasta completar los N puntos".
-- Las columnas deben estar numeradas, y las vueltas también, con numeración continua a lo largo de todo el canesú.
+- **Las vueltas lisas y de aumentos entre guardas no se dibujan vuelta por vuelta.** Colapsar cada tramo de vueltas lisas consecutivas en una sola franja comprimida con una etiqueta del tipo "N vueltas lisas", y marcar cada vuelta de aumentos como una única fila etiquetada (por ejemplo "vuelta de aumentos"). El gráfico tiene que ser mayormente motivo, como en los ejemplos de referencia. Detalle y defectos del intento actual en la sección 4.
+- Dibujar el ancho real de un **sector**: como mínimo una repetición completa más una repetición parcial, o tres repeticiones como en el ejemplo de Marcela, con llaves o corchetes que marquen "repetir X veces hasta completar los N puntos". El corchete y su etiqueta van **debajo de la cuadrícula**, nunca encima de las celdas (ver sección 4).
+- Las columnas deben estar numeradas, y las vueltas también, con numeración continua a lo largo de todo el canesú. Los números no pueden superponerse con corchetes ni etiquetas.
 
 **B. Cada gráfico dentro de su contexto**
 
@@ -113,8 +115,30 @@ Incluir un pequeño ejemplo de cuenta, tal como lo explicó Marcela: "si el moti
 - Puede contar visualmente cuántas veces se repite cada módulo y cuadra con el número de repeticiones del texto, para todos los talles.
 - Cada guarda dice a qué altura va, en vueltas y en cm.
 - Los gráficos individuales ya no ocupan páginas casi vacías.
+- El gráfico unificado cumple además el criterio de render de la sección 4.3.
 
-## 4. Inconsistencias a revisar en el PDF (hipótesis, verificar en el código)
+## 4. Defectos de render del gráfico unificado (devolución 21-11-2026)
+
+El agente de código aplicó este brief y generó un nuevo PDF con el gráfico unificado del canesú. La estructura está bien encaminada, pero el render tiene defectos visibles en la captura `image-024b7d51.jpg` (zoom de Leo sobre el gráfico unificado).
+
+### 4.1 Defectos observados
+
+1. **El corchete de repetición y su etiqueta quedan encima del gráfico.** La línea roja del corchete y el texto "repetición de 6 pts" se dibujan sobre la última fila de la cuadrícula, tapando celdas y símbolos X, en vez de ir debajo del gráfico.
+2. **Los números de columna se superponen con la etiqueta.** Los números de abajo (18, 17, 16, ... 1) se pisan con el texto "repetición de 6 pts" y quedan ilegibles en esa zona.
+3. **Las vueltas lisas se dibujan una por una.** Cada vuelta lisa ocupa su propia fila beige vacía, así que el gráfico es mayormente espacio muerto y las bandas de motivo se ven enanas. En los ejemplos de referencia de Marcela (`image-280f3763.jpg`, `image-2c575b8b.jpg`, `image-b4f56988.jpg`) solo se dibujan las filas del motivo, densas, una celda por punto, sin bandas vacías.
+
+### 4.2 Correcciones requeridas
+
+1. **Comprimir las vueltas lisas.** Colapsar cada tramo de vueltas lisas consecutivas en una sola franja con una etiqueta del tipo "N vueltas lisas" (con la N real). Marcar cada vuelta de aumentos como una única fila etiquetada (por ejemplo "vuelta de aumentos", con su símbolo). El resultado: el gráfico es mayormente motivo, como en las referencias. La numeración de vueltas al costado tiene que seguir siendo continua y correcta: la franja comprimida indica el rango que cubre (por ejemplo "vueltas 19 a 26: 8 vueltas lisas").
+2. **Mover el corchete de repetición debajo de la cuadrícula.** El corchete rojo y su etiqueta ("repetición de 6 pts") van completamente por debajo de la última fila del gráfico, con separación clara respecto de las celdas. Nada de líneas ni texto encima de la cuadrícula.
+3. **Números de columna legibles.** La numeración de columnas queda en su propia línea, sin superponerse con el corchete ni con ninguna etiqueta. Si el corchete y los números comparten el eje horizontal, ordenarlos en niveles distintos (números pegados a la cuadrícula, corchete y etiqueta más abajo).
+
+### 4.3 Criterio de aceptación para este bloque
+
+- El gráfico unificado se lee tan limpio como los ejemplos de referencia de Marcela a simple vista: ningún texto ni línea superpuestos, los motivos dominan el gráfico y las vueltas lisas están comprimidas.
+- Verificación: renderizar el PDF a imagen y revisar la captura a zoom alto. No hay solapamientos, los números de columna y de vuelta se leen completos, y las franjas comprimidas dicen cuántas vueltas cubren.
+
+## 5. Inconsistencias a revisar en el PDF (hipótesis, verificar en el código)
 
 Detectadas leyendo el PDF. No las confirmó Marcela. Revisar cada una antes de tocar nada.
 
@@ -126,22 +150,23 @@ Detectadas leyendo el PDF. No las confirmó Marcela. Revisar cada una antes de t
 6. **El puño de la manga izquierda dice "puño derecho"** en el texto introductorio (página 8: "Estás tejiendo el puño derecho"). Es un error de texto: corregir.
 7. **Notas y advertencias.** Hay una advertencia sobre una textura de la foto que no está en el catálogo. Revisar si está bien ubicada o debería aparecer arriba, junto a la ficha técnica.
 
-## 5. Tests y verificación esperados
+## 6. Tests y verificación esperados
 
 1. **Prueba de consistencia numérica por talle** (los 7 talles): para cada guarda, puntos de la vuelta = rapport x repeticiones. Para cada tramo, los puntos después de aumentos coinciden con los puntos de la siguiente guarda.
-2. **Prueba visual del gráfico unificado**: renderizar el PDF a imagen y revisar que no haya textos cortados, que las columnas y vueltas estén numeradas, y que las repeticiones indicadas coincidan con el dibujo.
-3. **Comparar contra los ejemplos de referencia** (`image-b4f56988.jpg`, `image-2c575b8b.jpg`, `image-280f3763.jpg`): el gráfico debe verse al menos tan completo como ellos (cuadrícula con colores o símbolos, numeración, medidas).
+2. **Prueba visual del gráfico unificado**: renderizar el PDF a imagen y revisar que no haya textos cortados ni superpuestos, que las columnas y vueltas estén numeradas sin solaparse con corchetes ni etiquetas, que las vueltas lisas aparezcan como franjas comprimidas con su cantidad, y que las repeticiones indicadas coincidan con el dibujo.
+3. **Comparar contra los ejemplos de referencia** (`image-b4f56988.jpg`, `image-2c575b8b.jpg`, `image-280f3763.jpg`): el gráfico debe verse al menos tan completo y tan limpio como ellos (cuadrícula con colores o símbolos, numeración, medidas, motivos densos sin bandas vacías).
 4. Que la sección de instrucciones siga igual de correcta: no tocar la lógica de aumentos ni de separación de mangas sin tests que confirmen el mismo resultado de antes.
 
-## 6. Orden de trabajo sugerido
+## 7. Orden de trabajo sugerido
 
-1. Gráfico unificado del canesú (3.3 A) y su tabla de repeticiones y medidas (3.3 D).
-2. Maquetación de los gráficos individuales y leyenda única (3.3 B).
-3. Esquema con ubicación de guardas y flechas de medida (3.3 E).
-4. Textos: dirección de lectura, vocabulario, errores de la sección 4.
-5. Tests de la sección 5.
+1. Correcciones de render del gráfico unificado (sección 4): vueltas lisas comprimidas, corchete debajo de la cuadrícula, números sin superposición.
+2. Tabla de repeticiones y medidas por guarda (3.3 D).
+3. Maquetación de los gráficos individuales y leyenda única (3.3 B).
+4. Esquema con ubicación de guardas y flechas de medida (3.3 E).
+5. Textos: dirección de lectura, vocabulario, errores de la sección 5.
+6. Tests de la sección 6.
 
-## 7. Fuera de alcance
+## 8. Fuera de alcance
 
 - No cambiar la técnica (top-down, jacquard) ni el nivel del patrón: Marcela explicó que la complejidad viene de ahí y no es un defecto.
 - No eliminar las medidas ni la tabla de talles.
