@@ -421,11 +421,18 @@ def render_document_pdf(
         elif kind is BlockKind.COLORWORK_CHART:
             # Gráficos individuales de a dos por fila, con su texto al pie y
             # una sola leyenda general (la del gráfico completo del canesú).
+            # Sin canesú (por ejemplo C2C) el gráfico conserva su leyenda:
+            # el gráfico único de la pieza ES la leyenda del documento.
             flush()
             cells: list[list[Flowable]] = []
             while index < len(blocks) and blocks[index].kind is BlockKind.COLORWORK_CHART:
                 colorwork = document.colorwork_charts[int(blocks[index].text)]
-                svg = render_colorwork_chart_svg(colorwork, document.palette, lang=lang, legend=False)
+                svg = render_colorwork_chart_svg(
+                    colorwork,
+                    document.palette,
+                    lang=lang,
+                    legend=document.yoke_overview is None,
+                )
                 drawing = _svg_drawing(svg, width * 0.47 - 8, doc.height * 0.3)
                 captions: list[Flowable] = []
                 index += 1

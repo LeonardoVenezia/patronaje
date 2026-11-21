@@ -256,6 +256,57 @@ def test_pdf_renders_with_colorwork_charts() -> None:
     assert len(pdf) > 10_000
 
 
+def _legend_calls(monkeypatch):  # type: ignore[no-untyped-def]
+    """Espia el wiring de la leyenda en el PDF: (chart, legend?) por llamada."""
+    import render.pdf as pdf_module
+
+    calls: list[bool] = []
+    original = pdf_module.render_colorwork_chart_svg
+
+    def spy(chart: ColorworkChart, palette: tuple[str, ...], *, lang: str = "es", legend: bool = True):
+        calls.append(legend)
+        return original(chart, palette, lang=lang, legend=legend)
+
+    monkeypatch.setattr(pdf_module, "render_colorwork_chart_svg", spy)
+    return calls
+
+
+def test_c2c_keeps_its_own_legend_without_a_yoke(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Un C2C con gráfico de colores no tiene canesú: su único gráfico
+    conserva la leyenda (no hay gráfico completo que la lleve)."""
+    from engine.blocks import BlockKind
+    from engine.document import build_document
+    from engine.spec import StitchPatternName
+    from render.pdf import render_document_pdf
+
+    spec = fair_isle().model_copy(
+        update={
+            "categoria": Category.SCARF,
+            "tecnica": Technique.CROCHET,
+            "construccion": None,
+            "punto_base": StitchPatternName.C2C,
+        }
+    )
+    pattern = generate(spec, PatternParams(talla="M"))
+    document = build_document([pattern])
+    assert document.yoke_overview is None
+    assert any(b.kind is BlockKind.COLORWORK_CHART for b in document.blocks)
+    calls = _legend_calls(monkeypatch)
+    assert render_document_pdf(document).startswith(b"%PDF")
+    assert calls and all(calls), "el C2C perdía su leyenda al no haber canesú"
+
+
+def test_yoke_charts_delegate_the_legend_to_the_complete_chart(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from render.pdf import render_document_pdf
+
+    patterns = [generate(fair_isle(), PatternParams(talla=size)) for size in BODY_SIZES]
+    document = build_document(patterns)
+    assert document.yoke_overview is not None
+    calls = _legend_calls(monkeypatch)
+    assert render_document_pdf(document).startswith(b"%PDF")
+    assert calls and not any(calls), "la leyenda vive en el gráfico completo del canesú"
+
+
 # --- Grafico completo del canesu (overview) ---------------------------------------
 
 
