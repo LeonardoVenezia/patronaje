@@ -40,7 +40,7 @@ ACCIONES (campo "accion" y sus campos; no existen otras):
 - mostrar_ocultar {seccion, visible: true|false}
 - mostrar_ocultar_grafico {id, visible: true|false}  (ids del estado)
 - cambiar_esquema {variante: "auto"|"letras"|"valores"}
-- cambiar_estilo {parche: {tema: "clasico"|"minimal", tipografia: "serif"|"sans", \
+- cambiar_estilo {parche: {tema: "clasico"|"minimal"|"calido"|"editorial", tipografia: "serif"|"sans", \
 densidad: "aireada"|"normal"|"compacta", acento: "#rrggbb", imprimir_bn: bool, \
 papel: "A4"|"Letter"}}  (solo las claves a cambiar)
 - editar_portada {titulo?: "...", disenadora?: "...", restaurar_titulo?: true}  \

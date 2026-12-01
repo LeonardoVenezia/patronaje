@@ -1,0 +1,5 @@
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; font-size: 1.2em; border-bottom: 1px solid var(--tinta); margin-top: 1.6em; }
+h2 { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; }
+.cover h1.title { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: .02em; }
+th { background: transparent; border-width: 0 0 1px 0; border-bottom: 1px solid var(--tinta); text-transform: uppercase; font-size: .85em; letter-spacing: .05em; }
+td { border-width: 0 0 1px 0; }

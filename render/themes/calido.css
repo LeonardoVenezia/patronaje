@@ -1,0 +1,6 @@
+h1 { border-bottom: 0; background: var(--acento-suave); padding: .25em .5em; border-radius: 6px; }
+h2 { color: var(--acento); }
+th { background: var(--acento-suave); border-radius: 4px; }
+th, td { border-color: #e4d9cc; }
+figure svg { background: #fffaf3; border-radius: 8px; }
+.step { margin-bottom: calc(var(--espacio) * 1.5); }

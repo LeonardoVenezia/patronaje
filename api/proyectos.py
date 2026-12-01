@@ -7,13 +7,14 @@ regenera y se verifica en cada pedido: nunca se entrega uno sin simular.
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import zipfile
 from io import BytesIO
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -38,6 +39,18 @@ from engine.spec import GarmentSpec, Language, PatternParams
 from render.html import render_html, render_pdf
 
 router = APIRouter(prefix="/proyectos", tags=["proyectos"])
+pedidos_router = APIRouter(tags=["proyectos"])
+
+
+@pedidos_router.get("/pedidos")
+def pedidos(x_admin_token: Annotated[str, Header()] = "") -> list[dict[str, Any]]:
+    """Backlog: lo que las personas pidieron y el agente no pudo hacer.
+    Solo con `ADMIN_TOKEN` configurado y enviado en la cabecera `X-Admin-Token`."""
+    expected = os.environ.get("ADMIN_TOKEN", "")
+    if not expected or not hmac.compare_digest(x_admin_token, expected):
+        raise HTTPException(status_code=404, detail="no encontrado")
+    return projects_from_env().requests()
+
 limiter = limiter_from_env()
 # El HTML del documento no necesita scripts ni recursos externos.
 _ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").replace(",", " ")

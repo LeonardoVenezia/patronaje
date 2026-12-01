@@ -29,7 +29,7 @@ from render.toy import render_round_chart_svg
 from render.yoke_chart import render_yoke_overview_svg
 
 _THEMES = Path(__file__).parent / "themes"
-_ACCENT = {"clasico": "#9c4a2f", "minimal": "#2f4858"}
+_ACCENT = {"clasico": "#9c4a2f", "minimal": "#2f4858", "calido": "#8a4b1f", "editorial": "#1f3a5f"}
 _FONT = {
     "serif": 'Georgia, "Times New Roman", serif',
     "sans": '"Helvetica Neue", Helvetica, Arial, sans-serif',

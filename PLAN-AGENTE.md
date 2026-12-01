@@ -425,18 +425,17 @@ descartado con motivo).
 | Poder *agregar* un gráfico (hoy solo se oculta uno existente) | Todos los gráficos que el motor genera ya aparecen por defecto | Junto con las variantes |
 | `fotos_portada` en la receta | Las fotos viajan aparte del documento en H2; se resuelve con el chat | H5 |
 | Crear proyecto desde fotos | Decidido: la web orquesta `/analyze` → `POST /proyectos` y muestra un primer mensaje determinista (lo visto + lo asumido) | H5 |
-| Ver los `pedidos` registrados (hoy solo se guardan en la tabla) | Falta un `GET /pedidos` mínimo para revisar el backlog | H6 |
 | El agente no convierte unidades (si la persona da pulgadas, se rechaza el número) | Convertir sería un número que no escribió ella; hace falta una acción explícita de unidades | Después de H5, si aparece en el uso real |
 | Probar el agente con fotos en el chat (adjuntos) | Solo texto por ahora | H5 |
-| Temas `calido` y `editorial`, tipografía redondeada | Con dos temas alcanza para validar el mecanismo | H6 |
-| Retirar el wizard (`web/app/page.tsx`) y el PDF de ReportLab | Hasta probar el taller con Marcela | H6 |
-| Verificar el build de Docker con pango | No se pudo probar en esta máquina | H6 (o antes si se despliega) |
+| Borrar el PDF de ReportLab y `/pattern*` (el wizard ya salió de `main`) | Siguen testeados; no estorban al taller | Cuando Marcela apruebe el taller |
+| Verificar el build de Docker con pango | Docker apagado en esta máquina; el Dockerfile ya instala pango | Antes de desplegar |
 | Test previo roto: pasamontañas + punto tunecino (`tests/test_accessories_styles.py::test_base_stitch_and_weight_always_simulate`) | Ajeno al plan; falla en `main` sin cambios | Aparte, cuando se pueda |
 | La prosa reescrita no llega a las descargas con otros talles (ZIP por talle, o `elegir_talles`): el texto de un solo talle es otro texto y la clave no coincide | Reescribir por talle multiplica llamadas y costo; hoy esas descargas salen con el texto estándar | H5/H6: decidir si hace falta |
 | Costo de reescribir "todas" las instrucciones (~50 000 tokens con deepseek flash) | Aceptable por ahora; el caché del cliente evita repetir | Medir con uso real |
 | Regla 4 del prompt ("hacé solo lo pedido"): pedidos vagos se interpretan | Se ve en la lista de acciones y se deshace | Si molesta en el uso real |
 | Streaming del turno del agente | Medir primero si un turno tarda más de ~5 s | Después de H5 |
 | Cuentas de usuaria / proyectos entre dispositivos | Pregunta abierta para Leo (sección 11) | Sin fecha |
+| Chips de sugerencias, tipografía redondeada, adjuntar fotos en medio del chat, textos del taller en otros idiomas | No hacían falta para validar el flujo | Según uso real |
 
 ## 12. Bitácora
 
@@ -450,7 +449,7 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 | H3 | **hecho 2026-12-01** | `ai/agent.py` (+ `agent_basic.py`, `prompts/agent_v1.py`), `POST/GET /proyectos/{id}/mensajes`, tablas `mensajes` y `pedidos`, `make eval-agente`. **Con deepseek-v4.1-flash-fast (Refuseless): 15/15 casos, todos al primer intento, ~27 000 tokens.** Ver "Ajustes de H3". |
 | H4 | **hecho 2026-12-01** | `engine/prosa.py`, `ai/prose.py`, acciones `reescribir_texto`/`aplicar_prosa`/`restaurar_texto`, campos `tono` y `prosa` de la receta. Con deepseek-v4.1-flash-fast: **19/19 casos** (4 nuevos de texto), reescritura del canesú con todas las cifras conservadas. Ver "Ajustes de H4". |
 | H5 | **hecho 2026-12-01** | `web/app/taller/page.tsx` + funciones en `web/lib/api.ts`: fotos → `/analyze` → `POST /proyectos` → primer mensaje determinista; chat, vista previa en iframe (`src` al `/vista`), deshacer/rehacer, descarga (idioma, talles, formato, papel); pestañas Chat/Vista en móvil. Probado en el navegador con IA real (taller de punta a punta). Ver "Ajustes de H5". |
-| H6 | pendiente | |
+| H6 | **hecho 2026-12-01** (con recortes) | Temas `calido` y `editorial`; `GET /pedidos` con `ADMIN_TOKEN`; `/` = taller y wizard retirado (rama `version-vieja-wizard`); docs y HANDOFF. **No hecho:** borrar ReportLab/`/pattern*` (siguen testeados, sin uso en la web), build de Docker (Docker apagado en esta máquina; el Dockerfile ya instala pango), chips de sugerencias, tipografía redondeada. D048. |
 
 ### Ajustes de H1 (lo que cambió respecto de las secciones 3 y 4)
 

@@ -55,17 +55,20 @@ npm run dev      # http://localhost:3000
 ```
 
 La web usa `NEXT_PUBLIC_API_URL` para ubicar la API; por defecto
-`http://localhost:8000`. `make dev` levanta API y web en paralelo. El flujo es:
-subir foto -> revisar atributos detectados -> elegir hilo, muestra y las
-medidas o el talle que correspondan -> ver el patron verificado (texto con
-instrucciones abreviadas y glosario, y diagrama de piezas acotado) -> descargar
-PDF o esquema SVG.
+`http://localhost:8000`. `make dev` levanta API y web en paralelo (la API con
+`--env-file .env`; sin eso el agente responde con el intérprete básico).
 
-El texto comprime vueltas repetitivas de forma presentacional (rangos/ciclos
-con conteo final) pero los números son los de la IR verificada; el diagrama de
-piezas se deriva del perfil de puntos y las medidas de la IR (mismo SVG en web
-y PDF). Con `FAKE_AI=1` la extraccion es simulada; la web funciona igual y
-sirve para probar todo el flujo sin red ni costo.
+`/` es el **taller**: se suben una o más fotos, se crea el proyecto con un
+primer mensaje (lo visto y lo asumido), y se charla con el agente mientras la
+vista previa se actualiza. Deshacer/Rehacer, y panel *Descargar* (idioma,
+talles, un PDF o ZIP por talle, A4/Letter). El proyecto se recuerda en el
+navegador. Estilos disponibles: `clasico`, `minimal`, `calido`, `editorial`.
+
+El asistente anterior (formulario paso a paso) quedó en la rama
+`version-vieja-wizard`.
+
+`GET /pedidos` (cabecera `X-Admin-Token`, solo si `ADMIN_TOKEN` está definido)
+lista lo que las personas pidieron y el agente no pudo hacer.
 
 ## Familias disponibles
 

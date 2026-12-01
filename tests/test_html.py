@@ -78,7 +78,7 @@ def test_hidden_chart_leaves_the_html() -> None:
     assert without.count("<svg") < with_chart.count("<svg")
 
 
-@pytest.mark.parametrize("tema", ["clasico", "minimal"])
+@pytest.mark.parametrize("tema", ["clasico", "minimal", "calido", "editorial"])
 def test_style_changes_css_not_content(tema: str) -> None:
     patterns = _yoke()
     document = build_document(patterns)
@@ -110,3 +110,10 @@ def test_pdf_from_the_same_html() -> None:
     from weasyprint import HTML
 
     assert len(HTML(string=html).render().pages) >= 5
+
+
+def test_theme_accents_pass_contrast() -> None:
+    from engine.recipe import MIN_CONTRAST, contraste_sobre_blanco
+    from render.html import _ACCENT
+
+    assert all(contraste_sobre_blanco(c) >= MIN_CONTRAST for c in _ACCENT.values())

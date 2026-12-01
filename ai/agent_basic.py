@@ -77,6 +77,10 @@ def interpretar_basico(texto: str, estado: Estado) -> dict[str, Any]:
         style["tema"] = "minimal"
     elif "clasico" in low:
         style["tema"] = "clasico"
+    elif "calido" in low or "cálido" in low:
+        style["tema"] = "calido"
+    elif "editorial" in low or "revista" in low:
+        style["tema"] = "editorial"
     for word, key, value in (
         ("serif", "tipografia", "serif"), ("sans", "tipografia", "sans"),
         ("aireado", "densidad", "aireada"), ("compacto", "densidad", "compacta"),

@@ -303,6 +303,16 @@ class ProjectStore(Database):
                 (project_id, kind, description, _now()),
             )
 
+    def requests(self, limit: int = 200) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT proyecto_id, tipo, descripcion, creado FROM pedidos ORDER BY rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {"proyecto_id": r[0], "tipo": r[1], "descripcion": r[2], "creado": r[3]} for r in rows
+        ]
+
     def move(self, project_id: str, delta: int) -> int | None:
         """Deshacer (-1) o rehacer (+1). None si no hay version en esa direccion."""
         with self._connect() as connection:

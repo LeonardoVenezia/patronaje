@@ -67,7 +67,7 @@ MIN_CONTRAST = 4.5  # WCAG AA para texto normal, sobre fondo blanco
 class Estilo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tema: Literal["clasico", "minimal"] = "clasico"
+    tema: Literal["clasico", "minimal", "calido", "editorial"] = "clasico"
     acento: str | None = None  # #rrggbb; None = el del tema
     tipografia: Literal["serif", "sans"] = "sans"
     densidad: Literal["aireada", "normal", "compacta"] = "normal"

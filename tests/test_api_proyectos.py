@@ -164,6 +164,11 @@ def test_requests_are_stored_and_conflicts_are_detected(
     client.post(f"/proyectos/{pid}/mensajes", json={"texto": "un gráfico raro"})
     with projects_from_env()._connect() as connection:
         assert connection.execute("SELECT tipo FROM pedidos").fetchone()["tipo"] == "grafico_faltante"
+    assert client.get("/pedidos").status_code == 404  # sin ADMIN_TOKEN no se expone
+    monkeypatch.setenv("ADMIN_TOKEN", "secreto")
+    assert client.get("/pedidos", headers={"X-Admin-Token": "mal"}).status_code == 404
+    listed = client.get("/pedidos", headers={"X-Admin-Token": "secreto"}).json()
+    assert listed[0]["tipo"] == "grafico_faltante" and listed[0]["proyecto_id"] == pid
 
     async def racing(estado, historial, texto, *, config):  # type: ignore[no-untyped-def]
         # Mientras el agente "piensa", otra pestaña edita el proyecto.

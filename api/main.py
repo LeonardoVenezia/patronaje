@@ -20,6 +20,7 @@ from ai.extractor import DESCRIPTION_MAX, MAX_PHOTOS, Hints, extract_garment
 from ai.guide import write_guide
 from ai.probe import CapabilityProbe
 from ai.writer import write_pattern_text
+from api.proyectos import pedidos_router
 from api.proyectos import router as proyectos_router
 from api.ratelimit import limiter_from_env
 from api.storage import database_from_env
@@ -54,6 +55,7 @@ app.add_middleware(
 )
 limiter = limiter_from_env()
 app.include_router(proyectos_router)
+app.include_router(pedidos_router)
 
 
 @app.middleware("http")

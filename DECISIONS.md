@@ -922,3 +922,15 @@ cambian talle, hilo o idioma la clave no coincide y vuelve el texto determinista
 `aplicar_prosa` con los textos ya validados, antes de aplicar: la version guarda
 una accion reproducible y el undo es exacto. Limite conocido: las descargas con
 otros talles usan el texto estandar. Evaluacion real: 19/19 casos.
+
+## D048 — Cierre del taller (H5/H6)
+
+- **Decisión:** `/` es el taller (`web/app/page.tsx`); el wizard y su i18n de 3000 líneas se
+  quitan de `main` y se conservan en la rama `version-vieja-wizard`. La vista previa es un iframe
+  con `src` al API (`frame-ancestors` desde `CORS_ORIGINS`; `X-Frame-Options` solo se omite ahí).
+  Textos del taller solo en español. Temas nuevos `calido` y `editorial` (acentos con contraste ≥ 4,5).
+  `GET /pedidos` existe solo con `ADMIN_TOKEN` (el backlog puede tener pedidos de personas).
+- **Alternativas:** `srcdoc` (obliga a bajar el HTML y a permitir scripts/estilos inline en la web);
+  borrar también ReportLab y `/pattern*` (arrastra decenas de tests y no aporta al taller);
+  `/pedidos` abierto (expone texto de usuarias).
+- **Motivo:** mínimo cambio que deja un solo camino de producto sin perder el anterior.

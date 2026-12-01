@@ -18,6 +18,13 @@ agente que retome el proyecto. Antes de tocar código, leer también
 > LLM. El esquema y el PDF se generan de forma determinista desde la IR
 > verificada por el simulador; la IA no dibuja.
 
+> **Actualización 2026-12-01:** el producto pasó a un taller conversacional
+> (`/`): fotos → documento → chat para editarlo → descarga. Leer
+> `PLAN-AGENTE.md` (bitácora H0–H6, pospuestos en §11b) y `DECISIONS.md`
+> D043–D048 antes que el resto; las secciones siguientes describen el wizard
+> anterior, que vive en la rama `version-vieja-wizard`. El backend viejo
+> (`/pattern`, `/pattern/pdf`, ReportLab) sigue en pie y testeado.
+
 ## 0. Sesión 2026-11-11 — calidad de mercado (leer primero)
 
 Objetivo: que el PDF cumpla `Especificación generador de patrones de tejido
