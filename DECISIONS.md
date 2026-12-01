@@ -840,3 +840,23 @@ de columna en su línea; franjas comprimidas con rango y cantidad correctos;
 guías terminando en las celdas; sin textos cortados ni superpuestos. Tests:
 los segmentos particionan las vueltas sin huecos y cada tipo de segmento
 aparece en el SVG con su numeración/rango.
+
+## D043 — Render único HTML → PDF con WeasyPrint (2026-12-01)
+
+Contexto: pivote a agente conversacional (`PLAN-AGENTE.md`). La vista previa
+y el PDF tienen que ser lo mismo.
+
+Decisión: el documento se arma como HTML+CSS; la vista previa lo muestra y el
+PDF es ese HTML impreso con **WeasyPrint** (ya permitido por el stack).
+Alternativa descartada: Chromium headless (más pesado; queda como plan B).
+ReportLab queda como camino legacy hasta probar paridad.
+
+Spike H0 (raglán de canesú con fair isle, talle M, 10 páginas): WeasyPrint
+0,32 s vs ReportLab 0,26 s. Los SVG existentes (gráfico completo del canesú,
+esquema) se incrustan inline sin svglib y salen nítidos: texto, corchetes,
+franjas comprimidas y leyenda correctos al revisarlos como imagen.
+
+Requisitos: en macOS `brew install pango` y exportar
+`DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` al correr Python; en Docker
+`libpango-1.0-0` y `libpangoft2-1.0-0` (agregados al Dockerfile, sin probar
+el build aquí).
