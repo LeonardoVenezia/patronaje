@@ -411,6 +411,28 @@ Preguntas para Leo (no bloquean H0–H3):
 
 ---
 
+## 11b. Pospuesto (no perder de vista)
+
+Todo lo que se recortó o se dejó para después, con el hito donde debe volver. Al
+cerrar un hito, revisar esta tabla: nada sale de acá sin decidirlo (hecho, o
+descartado con motivo).
+
+| Qué | Por qué se pospuso | Vuelve en |
+|---|---|---|
+| Tonos `desarrollado` y `principiante` | Expandir el glosario por sustitución da frases torpes y depende del idioma | H4 |
+| Prosa reescrita por IA (campo `prosa` de la receta) y su validación | Necesita el agente y el redactor | H4 |
+| Variantes de gráfico en la receta (guardas con letras para B/N, crochet símbolos/texto, esquema por piezas, canesú continuo) | No existe un renderer que las dibuje; no se inventan opciones | Backlog guiado por `pedidos`; canesú continuo requiere decisión de Leo (D041) |
+| Poder *agregar* un gráfico (hoy solo se oculta uno existente) | Todos los gráficos que el motor genera ya aparecen por defecto | Junto con las variantes |
+| `fotos_portada` en la receta | Las fotos viajan aparte del documento en H2; se resuelve con el chat | H5 |
+| Crear proyecto desde `image_ids` (fotos → `/analyze`) | Es parte del primer turno del agente | H3 |
+| Tablas `mensajes` y `pedidos` | Las usa el agente | H3 |
+| Temas `calido` y `editorial`, tipografía redondeada | Con dos temas alcanza para validar el mecanismo | H6 |
+| Retirar el wizard (`web/app/page.tsx`) y el PDF de ReportLab | Hasta probar el taller con Marcela | H6 |
+| Verificar el build de Docker con pango | No se pudo probar en esta máquina | H6 (o antes si se despliega) |
+| Test previo roto: pasamontañas + punto tunecino (`tests/test_accessories_styles.py::test_base_stitch_and_weight_always_simulate`) | Ajeno al plan; falla en `main` sin cambios | Aparte, cuando se pueda |
+| Streaming del turno del agente | Medir primero si un turno tarda más de ~5 s | Después de H5 |
+| Cuentas de usuaria / proyectos entre dispositivos | Pregunta abierta para Leo (sección 11) | Sin fecha |
+
 ## 12. Bitácora
 
 Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
@@ -419,7 +441,7 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 |---|---|---|
 | H0 | **hecho 2026-12-01** | WeasyPrint 70: 0,32 s/10 págs, SVG del canesú fiel. D043. Falta probar el build de Docker. Suite: 4628 ok, 1 falla previa (`tests/test_home.py::test_every_home_piece_simulates`, falla también en HEAD limpio; no tocada). |
 | H1 | **hecho 2026-12-01** | `engine/recipe.py` (receta, validación, catálogo de gráficos, `componer`), `render/html.py` + temas `clasico`/`minimal`, PDF con WeasyPrint. Paridad: receta por defecto = mismo documento en 6 ejemplos + canesú. Recortes respecto del plan: ver "Ajustes de H1" abajo. Corregido de paso el solapamiento de textos en las guardas (`render/colorwork.py`). |
-| H2 | pendiente | |
+| H2 | **hecho 2026-12-01** | `engine/proyecto.py` (estado, 9 acciones cerradas, transacción, patrones verificados), `api/proyectos.py` y tablas `proyectos`/`versiones`; vista HTML, PDF por idioma y talles (uno o ZIP por talle), deshacer/rehacer. 5 idiomas × 6 familias probados. Detalle en "Ajustes de H2". |
 | H3 | pendiente | |
 | H4 | pendiente | |
 | H5 | pendiente | |
@@ -445,3 +467,18 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
   proceso (ver D043).
 - **Fallo previo ajeno:** `tests/test_accessories_styles.py::test_base_stitch_and_weight_always_simulate`
   (pasamontañas + punto tunecino) falla también sin estos cambios.
+
+### Ajustes de H2
+
+- Las rutas y acciones están en español (`/proyectos`, `/acciones`, `deshacer`…).
+  `POST /acciones` no es solo de prueba: es el ejecutor que usará el agente en H3
+  (cada tool será una de estas acciones).
+- `cambiar_parametros` y `cambiar_prenda` aceptan cualquier campo de `PatternParams` /
+  `GarmentSpec` (validado por Pydantic, campos desconocidos rechazados). En H3 el agente
+  solo podrá pasar números que la persona haya escrito en el chat (se chequea ahí).
+- Historial lineal de 50 versiones por proyecto; editar después de deshacer descarta lo
+  que había para rehacer.
+- La vista previa va con CSP `sandbox` y sin scripts; la web la mostrará con `srcdoc`
+  (no hace falta tocar `X-Frame-Options`).
+- Postergado (ya en la tabla de pospuestos): `image_ids` al crear, `mensajes`, `pedidos`,
+  fotos en la portada.

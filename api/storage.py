@@ -50,6 +50,22 @@ class Database:
                     created_at TEXT NOT NULL,
                     expires_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS proyectos (
+                    id TEXT PRIMARY KEY,
+                    version_actual INTEGER NOT NULL,
+                    creado TEXT NOT NULL,
+                    actualizado TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS versiones (
+                    proyecto_id TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    spec_json TEXT NOT NULL,
+                    params_json TEXT NOT NULL,
+                    receta_json TEXT NOT NULL,
+                    acciones_json TEXT NOT NULL,
+                    creado TEXT NOT NULL,
+                    PRIMARY KEY (proyecto_id, version)
+                );
                 """
             )
 
@@ -128,6 +144,131 @@ class Database:
                 "DELETE FROM images WHERE expires_at <= ?", (now,)
             )
             return int(cursor.rowcount)
+
+
+MAX_VERSIONS = 50
+
+
+@dataclass(frozen=True)
+class VersionRecord:
+    version: int
+    spec: str
+    params: str
+    receta: str
+    acciones: str  # JSON de las acciones que produjeron esta version
+    creado: str
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class ProjectStore(Database):
+    """Proyectos con historial lineal de versiones (deshacer/rehacer por turno)."""
+
+    def create_project(self, state: tuple[str, str, str], actions: str = "[]") -> str:
+        project_id = uuid.uuid4().hex
+        now = _now()
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO proyectos (id, version_actual, creado, actualizado) VALUES (?, 1, ?, ?)",
+                (project_id, now, now),
+            )
+            connection.execute(
+                "INSERT INTO versiones VALUES (?, 1, ?, ?, ?, ?, ?)",
+                (project_id, *state, actions, now),
+            )
+        return project_id
+
+    def current_version(self, project_id: str) -> int | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT version_actual FROM proyectos WHERE id = ?", (project_id,)
+            ).fetchone()
+        return None if row is None else int(row["version_actual"])
+
+    def get_version(self, project_id: str, version: int | None = None) -> VersionRecord | None:
+        with self._connect() as connection:
+            if version is None:
+                row = connection.execute(
+                    "SELECT v.* FROM versiones v JOIN proyectos p"
+                    " ON p.id = v.proyecto_id AND p.version_actual = v.version WHERE p.id = ?",
+                    (project_id,),
+                ).fetchone()
+            else:
+                row = connection.execute(
+                    "SELECT * FROM versiones WHERE proyecto_id = ? AND version = ?",
+                    (project_id, version),
+                ).fetchone()
+        if row is None:
+            return None
+        return VersionRecord(
+            row["version"], row["spec_json"], row["params_json"], row["receta_json"],
+            row["acciones_json"], row["creado"],
+        )
+
+    def history(self, project_id: str) -> list[VersionRecord]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM versiones WHERE proyecto_id = ? ORDER BY version", (project_id,)
+            ).fetchall()
+        return [
+            VersionRecord(r["version"], r["spec_json"], r["params_json"], r["receta_json"],
+                          r["acciones_json"], r["creado"])
+            for r in rows
+        ]
+
+    def add_version(self, project_id: str, state: tuple[str, str, str], actions: str) -> int:
+        """Nueva version despues de la actual; lo que habia para rehacer se descarta."""
+        now = _now()
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT version_actual FROM proyectos WHERE id = ?", (project_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(project_id)
+            version = int(row["version_actual"]) + 1
+            connection.execute(
+                "DELETE FROM versiones WHERE proyecto_id = ? AND version >= ?", (project_id, version)
+            )
+            connection.execute(
+                "INSERT INTO versiones VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (project_id, version, *state, actions, now),
+            )
+            connection.execute(
+                "DELETE FROM versiones WHERE proyecto_id = ? AND version <= ?",
+                (project_id, version - MAX_VERSIONS),
+            )
+            connection.execute(
+                "UPDATE proyectos SET version_actual = ?, actualizado = ? WHERE id = ?",
+                (version, now, project_id),
+            )
+        return version
+
+    def move(self, project_id: str, delta: int) -> int | None:
+        """Deshacer (-1) o rehacer (+1). None si no hay version en esa direccion."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT version_actual FROM proyectos WHERE id = ?", (project_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            target = int(row["version_actual"]) + delta
+            exists = connection.execute(
+                "SELECT 1 FROM versiones WHERE proyecto_id = ? AND version = ?", (project_id, target)
+            ).fetchone()
+            if exists is None:
+                return None
+            connection.execute(
+                "UPDATE proyectos SET version_actual = ?, actualizado = ? WHERE id = ?",
+                (target, _now(), project_id),
+            )
+        return target
+
+
+def projects_from_env(env: dict[str, str] | None = None) -> ProjectStore:
+    values = os.environ if env is None else env
+    return ProjectStore(Path(values.get("DATABASE_PATH") or "data/tejedora.sqlite3"))
 
 
 def database_from_env(env: dict[str, str] | None = None) -> Database:

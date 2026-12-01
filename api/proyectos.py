@@ -1,0 +1,214 @@
+"""Proyectos: el documento que la persona revisa, edita y descarga.
+
+Un proyecto es (prenda, parametros, receta) con historial lineal de versiones.
+La vista previa y el PDF salen del mismo HTML (`render/html.py`). El patron se
+regenera y se verifica en cada pedido: nunca se entrega uno sin simular.
+"""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from io import BytesIO
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel, Field
+
+from api.ratelimit import limiter_from_env
+from api.storage import VersionRecord, projects_from_env
+from engine.proyecto import (
+    Estado,
+    ProyectoError,
+    aplicar,
+    documento,
+    estado_a_json,
+    estado_desde_json,
+    leer_acciones,
+    patrones,
+    resumir,
+)
+from engine.recipe import Receta
+from engine.spec import GarmentSpec, Language, PatternParams
+from render.html import render_html, render_pdf
+
+router = APIRouter(prefix="/proyectos", tags=["proyectos"])
+limiter = limiter_from_env()
+# El HTML del documento no necesita scripts ni recursos externos.
+_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
+
+
+class NuevoProyecto(BaseModel):
+    spec: GarmentSpec
+    params: PatternParams = Field(default_factory=PatternParams)
+    receta: Receta = Field(default_factory=Receta)
+
+
+class Acciones(BaseModel):
+    acciones: list[dict[str, Any]] = Field(min_length=1, max_length=20)
+
+
+def _check_rate(request: Request) -> None:
+    if not limiter.allow(request.client.host if request.client else "unknown"):
+        raise HTTPException(status_code=429, detail="demasiadas solicitudes")
+
+
+def _invalid(exc: ProyectoError) -> HTTPException:
+    return HTTPException(status_code=422, detail={"error": "proyecto_invalido", "detalle": str(exc)})
+
+
+def _load(project_id: str) -> tuple[VersionRecord, Estado]:
+    record = projects_from_env().get_version(project_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="proyecto no encontrado")
+    return record, estado_desde_json(record.spec, record.params, record.receta)
+
+
+def _view(project_id: str, record: VersionRecord, estado: Estado) -> dict[str, Any]:
+    try:
+        summary = resumir(estado)
+    except ProyectoError as exc:  # una version vieja que ya no cierra (motor actualizado)
+        raise _invalid(exc) from exc
+    history = projects_from_env().history(project_id)
+    versions = [h.version for h in history]
+    return {
+        "id": project_id,
+        "version": record.version,
+        "puede_deshacer": record.version - 1 in versions,
+        "puede_rehacer": record.version + 1 in versions,
+        "historial": [{"version": h.version, "acciones": json.loads(h.acciones)} for h in history],
+        "spec": estado.spec.model_dump(mode="json"),
+        "params": estado.params.model_dump(mode="json"),
+        "receta": estado.receta.model_dump(mode="json"),
+        "titulo": summary.titulo,
+        "talles": summary.talles,
+        "secciones": [s.value for s in summary.secciones],
+        "graficos": [{"id": g.id, "tipo": g.kind, "nombre": g.nombre} for g in summary.graficos],
+    }
+
+
+@router.post("")
+def crear(request: Request, payload: NuevoProyecto) -> dict[str, Any]:
+    _check_rate(request)
+    estado = Estado(payload.spec, payload.params, payload.receta)
+    try:
+        documento(estado)
+    except ProyectoError as exc:
+        raise _invalid(exc) from exc
+    store = projects_from_env()
+    project_id = store.create_project(estado_a_json(estado))
+    record = store.get_version(project_id)
+    assert record is not None
+    return _view(project_id, record, estado)
+
+
+@router.get("/{project_id}")
+def ver(project_id: str) -> dict[str, Any]:
+    record, estado = _load(project_id)
+    return _view(project_id, record, estado)
+
+
+@router.post("/{project_id}/acciones")
+def editar(request: Request, project_id: str, payload: Acciones) -> dict[str, Any]:
+    """Aplica las acciones como una sola transaccion: una version nueva o ninguna."""
+    _check_rate(request)
+    _, estado = _load(project_id)
+    try:
+        acciones = leer_acciones(payload.acciones)
+        nuevo = aplicar(estado, acciones)
+    except ProyectoError as exc:
+        raise _invalid(exc) from exc
+    store = projects_from_env()
+    store.add_version(
+        project_id, estado_a_json(nuevo), json.dumps(payload.acciones, ensure_ascii=False)
+    )
+    record, estado = _load(project_id)
+    return _view(project_id, record, estado)
+
+
+def _move(project_id: str, delta: int) -> dict[str, Any]:
+    _load(project_id)
+    if projects_from_env().move(project_id, delta) is None:
+        raise HTTPException(status_code=409, detail="no hay nada para " + ("rehacer" if delta > 0 else "deshacer"))
+    record, estado = _load(project_id)
+    return _view(project_id, record, estado)
+
+
+@router.post("/{project_id}/deshacer")
+def deshacer(request: Request, project_id: str) -> dict[str, Any]:
+    _check_rate(request)
+    return _move(project_id, -1)
+
+
+@router.post("/{project_id}/rehacer")
+def rehacer(request: Request, project_id: str) -> dict[str, Any]:
+    _check_rate(request)
+    return _move(project_id, 1)
+
+
+@router.get("/{project_id}/vista")
+def vista(project_id: str, lang: Language | None = None) -> HTMLResponse:
+    """HTML de la vista previa (el mismo que se imprime a PDF)."""
+    _, estado = _load(project_id)
+    try:
+        doc = documento(estado, lang)
+    except ProyectoError as exc:
+        raise _invalid(exc) from exc
+    html = render_html(doc, estado.receta.estilo, designer=estado.receta.disenadora)
+    return HTMLResponse(html, headers={"Content-Security-Policy": _CSP, "Cache-Control": "no-store"})
+
+
+def _pdf(estado: Estado, lang: str | None) -> bytes:
+    doc = documento(estado, lang)
+    return render_pdf(render_html(doc, estado.receta.estilo, designer=estado.receta.disenadora))
+
+
+@router.get("/{project_id}/pdf")
+def descargar(
+    request: Request,
+    project_id: str,
+    lang: Language | None = None,
+    talles: Annotated[str, Query(max_length=120)] = "",
+    modo: Literal["uno", "por_talle"] = "uno",
+    papel: Literal["A4", "Letter"] | None = None,
+) -> Response:
+    """`talles`: vacio = lo que dice la receta; `todos` o una lista `M,L`.
+    `modo=por_talle`: un ZIP con un PDF por talle elegido."""
+    _check_rate(request)
+    _, estado = _load(project_id)
+    receta = estado.receta
+    if papel is not None:
+        receta = receta.model_copy(update={"estilo": receta.estilo.model_copy(update={"papel": papel})})
+    if talles:
+        chosen: Any = "todos" if talles == "todos" else [s.strip() for s in talles.split(",") if s.strip()]
+        keep = receta.resaltar if chosen == "todos" or receta.resaltar in chosen else None
+        receta = receta.model_copy(update={"talles": chosen, "resaltar": keep})
+    estado = Estado(estado.spec, estado.params, receta)
+    try:
+        if modo == "por_talle":
+            sizes = [p.meta.size for p in patrones(estado.spec, estado.params, lang)]
+            if estado.receta.talles != "todos":
+                sizes = [s for s in sizes if s in estado.receta.talles]
+            if not sizes:
+                raise ProyectoError("no hay talles para descargar")
+            buffer = BytesIO()
+            with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+                for size in sizes:
+                    one = receta.model_copy(update={"talles": [size], "resaltar": size})
+                    archive.writestr(
+                        f"patron-{project_id[:8]}-{size}.pdf",
+                        _pdf(Estado(estado.spec, estado.params, one), lang),
+                    )
+            content, media, name = buffer.getvalue(), "application/zip", f"patron-{project_id[:8]}.zip"
+        else:
+            content, media, name = _pdf(estado, lang), "application/pdf", f"patron-{project_id[:8]}.pdf"
+    except ProyectoError as exc:
+        raise _invalid(exc) from exc
+    except OSError as exc:  # WeasyPrint sin pango
+        raise HTTPException(status_code=503, detail="pdf_no_disponible") from exc
+    return Response(
+        content=content,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )

@@ -878,3 +878,15 @@ También: `render/html.py` genera el HTML único de vista previa y PDF (D043);
 `_highlight` de `render/pdf.py` acepta el formato de marcado para reutilizarse.
 Corrección menor: la guarda de jacquard sin leyenda tenía el rótulo de la llave
 pisado por la nota de lectura (`render/colorwork.py`, alto del SVG +18).
+
+## D045 — Proyectos con versiones y acciones cerradas (H2 del agente) (2026-12-01)
+
+`engine/proyecto.py` define `Estado(spec, params, receta)` y nueve acciones con
+esquema cerrado (`extra="forbid"`, unión discriminada). `aplicar` las ejecuta
+todas o ninguna: regenera el patrón (cada talle por el simulador) y valida la
+receta contra el documento resultante; si algo falla se rechaza el turno entero.
+Los patrones no se guardan: se regeneran desde `(spec, params)` (caché LRU en
+proceso). Persistencia SQLite: `proyectos` + `versiones` (50 por proyecto,
+historial lineal). Alternativa descartada: guardar el IR del patrón (ocupa más y
+puede quedar desfasado del motor). Idiomas: se regenera el patrón con
+`params.idioma` pedido, como ya hacía `_in_language`.

@@ -175,3 +175,25 @@ de la API por id, para descargar PDF/SVG.
 - `POST /pattern/{id}/critique` — critica informativa con la foto guardada;
   nunca modifica el patron.
 - `GET /stitches` — catalogo de puntos.
+
+## Proyectos (documento editable con historial)
+
+Un proyecto es una prenda + parámetros + una *receta* de presentación (orden y
+visibilidad de secciones, gráficos, estilo, talles, portada). Cada cambio es una
+versión; se puede deshacer y rehacer. El patrón se regenera y se verifica en
+cada pedido.
+
+- `POST /proyectos` — `{spec, params, receta?}`; crea el proyecto (versión 1).
+- `GET /proyectos/{id}` — estado, historial, secciones y gráficos disponibles.
+- `POST /proyectos/{id}/acciones` — `{acciones: [...]}`; todas o ninguna
+  (una versión nueva o un 422 sin cambios). Acciones: `ordenar_secciones`,
+  `mostrar_ocultar`, `mostrar_ocultar_grafico`, `cambiar_esquema`,
+  `cambiar_estilo`, `editar_portada`, `elegir_talles`, `cambiar_parametros`,
+  `cambiar_prenda` (esquemas en `engine/proyecto.py`; ninguna acepta números
+  de un patrón).
+- `POST /proyectos/{id}/deshacer` y `/rehacer`.
+- `GET /proyectos/{id}/vista?lang=` — HTML de la vista previa (el mismo que se
+  imprime).
+- `GET /proyectos/{id}/pdf?lang=&talles=todos|M,L&modo=uno|por_talle&papel=` —
+  PDF, o ZIP con un PDF por talle. El PDF necesita pango (macOS:
+  `brew install pango`).
