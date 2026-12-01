@@ -171,3 +171,31 @@ def test_requests_are_stored_and_conflicts_are_detected(
     monkeypatch.setattr(proyectos, "turno", racing)
     assert client.post(f"/proyectos/{pid}/mensajes", json={"texto": "x"}).status_code == 409
     assert client.get(f"/proyectos/{pid}").json()["receta"]["esquema"] == "valores"
+
+
+def test_rewritten_text_shows_in_preview_and_undoes(client: TestClient) -> None:
+    from engine.prosa import clave, unidades
+    from engine.proyecto import Estado, documento
+    from engine.recipe import Receta
+    from engine.spec import GarmentSpec, PatternParams
+
+    pid = _crear(client)["id"]
+    doc = documento(Estado(GarmentSpec(**SPEC), PatternParams(talla="M"), Receta()))
+    unit = next(u for u in unidades(doc) if u.id == "terminacion")
+    textos = {clave(doc.blocks[i].text): "REESCRITO " + doc.blocks[i].text for i in unit.bloques}
+    sent = client.post(
+        f"/proyectos/{pid}/acciones",
+        json={"acciones": [{"accion": "aplicar_prosa", "idioma": "es", "tono": "desarrollado", "textos": textos}]},
+    ).json()
+    assert sent["receta"]["prosa"] == {"es": len(textos)} and sent["receta"]["tono"] == "desarrollado"
+    assert sent["historial"][-1]["acciones"][0]["pasajes"] == len(textos)  # sin los textos largos
+    assert "REESCRITO" in client.get(f"/proyectos/{pid}/vista").text
+    assert "REESCRITO" not in client.get(f"/proyectos/{pid}/vista?lang=en").text  # otro idioma: texto estandar
+    client.post(f"/proyectos/{pid}/deshacer")
+    assert "REESCRITO" not in client.get(f"/proyectos/{pid}/vista").text
+    bad = client.post(
+        f"/proyectos/{pid}/acciones",
+        json={"acciones": [{"accion": "aplicar_prosa", "idioma": "es", "tono": "desarrollado",
+                            "textos": {k: v + " 99" for k, v in textos.items()}}]},
+    )
+    assert bad.status_code == 422

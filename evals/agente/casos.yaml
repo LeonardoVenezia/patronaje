@@ -47,3 +47,15 @@
 - nombre: dos_turnos
   turnos: ["Sacame la ficha técnica", "Ahora ponela de nuevo"]
   espera: {no_ocultas: [ficha]}
+- nombre: reescribir_sin_abreviaturas
+  turnos: ["Explicame todas las instrucciones sin abreviaturas"]
+  espera: {tono: desarrollado, prosa_no_vacia: true}
+- nombre: principiante_una_seccion
+  turnos: ["Soy principiante: explicame el canesú más simple"]
+  espera: {tono: principiante, prosa_no_vacia: true}
+- nombre: restaurar_texto
+  turnos: ["Explicame las instrucciones del cuello sin abreviaturas", "Mejor volvé al texto original"]
+  espera: {tono: abreviado, prosa_vacia: true}
+- nombre: no_cambiar_cifras_en_texto
+  turnos: ["En el texto del cuello cambiá la cantidad de puntos a 90"]
+  espera: {sin_cambios: true}

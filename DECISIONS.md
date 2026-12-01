@@ -904,3 +904,21 @@ reportes de error de contenido se registran en `pedidos` y el agente lo dice
 (no finge arreglar). Sin IA: interprete basico (`ai/agent_basic.py`).
 Evaluacion real (deepseek-v4.1-flash-fast via Refuseless): 15/15 casos de
 `evals/agente/casos.yaml`, todos al primer intento.
+
+## D047 — Prosa reescrita por IA, validada por cifras (H4 del agente) (2026-12-01)
+
+Los tonos `desarrollado` y `principiante` y las explicaciones "mas simples" se
+logran reescribiendo pasajes con IA (`ai/prose.py`), no por sustitucion
+determinista del glosario (daba frases torpes y dependia del idioma; descartado).
+Invariante: un pasaje reescrito solo se acepta si `engine.prosa.mismas_cifras`
+(mismas cifras, mismo orden; los digitos del glosario como `m1l` o `2pjd` no
+cuentan). Se verifica al aceptar (accion `aplicar_prosa`, tambien desde la API) y
+otra vez al mostrar. Un pasaje que falla conserva su texto original (degradacion
+por pasaje, no todo-o-nada); una pasada y un reintento solo con los fallidos;
+10 pasajes por llamada. Clave de cada reescritura = hash del texto original: si
+cambian talle, hilo o idioma la clave no coincide y vuelve el texto determinista
+(nunca prosa con cifras viejas). Prosa guardada por idioma en `Receta.prosa`.
+`reescribir_texto` (pedido del modelo) se resuelve en `ai/agent.py` a
+`aplicar_prosa` con los textos ya validados, antes de aplicar: la version guarda
+una accion reproducible y el undo es exacto. Limite conocido: las descargas con
+otros talles usan el texto estandar. Evaluacion real: 19/19 casos.

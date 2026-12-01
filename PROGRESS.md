@@ -548,6 +548,6 @@ Fuente: `MEJORAS.md` §4 (zoom de Leo sobre el gráfico unificado,
 ## Agente conversacional (PLAN-AGENTE.md)
 
 - H0 (WeasyPrint), H1 (receta + HTML/PDF), H2 (proyectos, versiones, descarga) y
-  H3 (agente) hechos el 2026-12-01. Verificado: suite completa en verde salvo un
+  H3 (agente) y H4 (prosa) hechos el 2026-12-01. Verificado: suite completa en verde salvo un
   test previo ajeno (`test_base_stitch_and_weight_always_simulate`); `make eval-agente`
-  con IA real 15/15. Falta la web (H5) y la prosa por IA (H4).
+  con IA real 19/19. Falta la web (H5) y el cierre (H6).

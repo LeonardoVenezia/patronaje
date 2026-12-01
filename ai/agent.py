@@ -26,15 +26,19 @@ from ai.prompts.agent_v1 import (
     AGENT_REPAIR_PROMPT,
     AGENT_SYSTEM_PROMPT,
 )
+from ai.prose import reescribir
 from ai.types import Message, Usage
 from ai.writer import _normalize, extract_numbers, unknown_numbers
 from engine.blocks import BlockKind
+from engine.prosa import clave, glosario, unidades
 from engine.proyecto import (
     Accion,
+    AplicarProsa,
     CambiarParametros,
     CambiarPrenda,
     Estado,
     ProyectoError,
+    ReescribirTexto,
     aplicar,
     documento,
 )
@@ -42,6 +46,10 @@ from engine.recipe import catalogo, secciones
 
 MAX_REPAIRS = 2
 HISTORY_LINES = 8
+
+
+class _SinRescritura(Exception):
+    """No se pudo reescribir nada conservando las cifras: no se reintenta."""
 
 
 class Pedido(BaseModel):
@@ -91,6 +99,9 @@ def contexto(estado: Estado) -> str:
         f"Graficos: {', '.join(charts) if charts else '(ninguno)'}"
         + (f"; ocultos: {', '.join(sorted(receta.graficos_ocultos))}" if receta.graficos_ocultos else ""),
         f"Esquema: {receta.esquema}; estilo: {receta.estilo.model_dump_json()}",
+        f"Tono del texto: {receta.tono} (reescrito en: {', '.join(sorted(receta.prosa)) or 'ningun idioma'})",
+        "Pasajes de texto reescribibles (id = nombre): "
+        + ", ".join(f"{u.id} = {u.nombre}" for u in unidades(doc)),
     ]
     if warnings:
         lines.append("Avisos del sistema: " + " | ".join(warnings))
@@ -140,6 +151,44 @@ def _prompt(estado: Estado, historial: list[tuple[str, str]], texto: str) -> lis
             f"PEDIDO DE LA PERSONA\n{texto}"
         ),
     ]
+
+
+async def _resolver(
+    acciones: list[Accion], estado: Estado, client: AIClient, config: AIConfig
+) -> tuple[list[Accion], Usage, str]:
+    """Convierte cada `reescribir_texto` en un `aplicar_prosa` ya validado."""
+    if not any(isinstance(a, ReescribirTexto) for a in acciones):
+        return acciones, Usage(), ""
+    resolved: list[Accion] = []
+    usage = Usage()
+    note = ""
+    for accion in acciones:
+        if not isinstance(accion, ReescribirTexto):
+            resolved.append(accion)
+            continue
+        lang = accion.idioma or estado.params.idioma
+        doc = documento(estado, lang)  # los ids y el texto son los de ese idioma
+        glos = glosario(doc)
+        units = {u.id: u for u in unidades(doc)}
+        chosen = list(units) if accion.secciones == "todas" else accion.secciones
+        unknown = [c for c in chosen if c not in units]
+        if unknown:
+            raise ProyectoError(f"pasajes desconocidos {unknown}; hay {sorted(units)}")
+        blocks = [doc.blocks[i].text for c in chosen for i in units[c].bloques]
+        done = await reescribir(
+            blocks, glos, tono=accion.tono, indicacion=accion.indicacion, client=client, config=config
+        )
+        usage = _merge(usage, done.usage)
+        texts = {clave(o): n for o, n in zip(blocks, done.textos, strict=True) if n and n != o}
+        kept = sum(1 for n in done.textos if n is None)
+        if not texts:
+            raise _SinRescritura
+        if kept:
+            note = f" ({kept} de {len(blocks)} pasajes quedaron con el texto original: no pude reescribirlos sin riesgo de cambiar cifras.)"
+        resolved.append(
+            AplicarProsa(accion="aplicar_prosa", idioma=lang, tono=accion.tono, textos=texts)
+        )
+    return resolved, usage, note
 
 
 def _json(value: object) -> str:
@@ -200,15 +249,28 @@ async def turno(
             try:
                 respuesta = Respuesta.model_validate(_parse_json(response.text))
                 _check_numbers(respuesta, said, known)
-                nuevo = aplicar(estado, respuesta.acciones) if respuesta.acciones else None
+                acciones, extra, note = await _resolver(respuesta.acciones, estado, client, config)
+                usage = _merge(usage, extra)
+                nuevo = aplicar(estado, acciones) if acciones else None
                 return ResultadoTurno(
-                    mensaje=respuesta.mensaje.strip(),
-                    acciones=[a.model_dump(mode="json", exclude_none=True) for a in respuesta.acciones],
+                    mensaje=respuesta.mensaje.strip() + note,
+                    acciones=[a.model_dump(mode="json", exclude_none=True) for a in acciones],
                     estado=nuevo,
                     pedidos=respuesta.pedidos,
                     intentos=intento,
                     usage=usage,
                     modo=modo,
+                )
+            except _SinRescritura:
+                return ResultadoTurno(
+                    mensaje="No pude reescribir ese texto sin riesgo de cambiar alguna cifra del "
+                    "patrón, así que dejé el texto original. Probá con una sección más chica.",
+                    acciones=[],
+                    estado=None,
+                    intentos=intento,
+                    usage=usage,
+                    modo=modo,
+                    error="reescritura sin cifras validas",
                 )
             except (ValueError, ValidationError) as exc:  # ProyectoError es ValueError
                 error = _short(exc)

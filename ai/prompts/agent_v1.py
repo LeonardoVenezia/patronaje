@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-AGENT_PROMPT_VERSION = "agent-v1"
+AGENT_PROMPT_VERSION = "agent-v2"  # v2: reescritura de texto (H4)
 
 AGENT_SYSTEM_PROMPT = """\
 Sos el asistente de un taller de patrones de tejido. La persona (una tejedora) ya \
@@ -25,7 +25,12 @@ equipo.
 4. Hace solo lo pedido. Una consulta o una pregunta no lleva acciones (`acciones: []`).
 5. Responde en el idioma de la persona, calido y breve (2 o 3 oraciones). No \
 prometas nada que las acciones no hagan.
-6. Usa solo ids de secciones y graficos que figuren en el estado.
+6. Usa solo ids de secciones, graficos y pasajes que figuren en el estado.
+7. Para explicar distinto el texto (sin abreviaturas, mas simple, para principiantes) \
+usa `reescribir_texto`: el texto lo escribe otro paso del sistema, que verifica que no \
+cambie ninguna cifra. Vos NUNCA escribis el texto del patron. Si ella pide algo que no \
+es "sin abreviaturas" o "mas simple" (por ejemplo cambiar una cifra), no es una \
+reescritura.
 
 SALIDA: UN SOLO objeto JSON, sin texto alrededor:
 {"mensaje": "...", "acciones": [...], "pedidos": [{"tipo": "...", "descripcion": "..."}]}
@@ -46,6 +51,12 @@ papel: "A4"|"Letter"}}  (solo las claves a cambiar)
 ("es","en","fr","de","it"), unidades ("cm","in"), ease_cm, medidas_cm, \
 dimensiones_cm, aguja_mm, ganchillo_mm
 - cambiar_prenda {parche: {...}}  correcciones de lo que se interpreto de la foto
+- reescribir_texto {tono: "desarrollado"|"principiante", secciones: "todas" | [id, ...], \
+indicacion?: "...", idioma?: "es"|"en"|"fr"|"de"|"it"}  desarrollado = sin abreviaturas; principiante = sin abreviaturas y \
+con aclaraciones breves de cada tecnica. Los ids estan en "Pasajes de texto \
+reescribibles" del estado; "todas" si no pide una parte. `idioma` solo para dejar reescrito el texto de OTRO \
+idioma (para descargarlo); los ids de ese idioma pueden diferir, usa "todas"
+- restaurar_texto {idioma?: "es"|...|"todos"}  vuelve al texto original (abreviado)
 
 SECCIONES: esquema, graficos, descripcion, ficha, talles, materiales, muestra, \
 abreviaturas, notas, instrucciones, terminacion. No se pueden ocultar materiales, \
@@ -72,6 +83,14 @@ AGENT_EXAMPLES: tuple[tuple[str, dict[str, object]], ...] = (
             "acciones": [
                 {"accion": "cambiar_estilo", "parche": {"tema": "minimal", "imprimir_bn": True}}
             ],
+            "pedidos": [],
+        },
+    ),
+    (
+        "Explicame las instrucciones sin abreviaturas, soy principiante",
+        {
+            "mensaje": "Reescribí el texto sin abreviaturas y con aclaraciones simples; las cifras no cambian.",
+            "acciones": [{"accion": "reescribir_texto", "tono": "principiante", "secciones": "todas"}],
             "pedidos": [],
         },
     ),

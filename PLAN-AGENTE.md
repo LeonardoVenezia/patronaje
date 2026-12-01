@@ -419,8 +419,8 @@ descartado con motivo).
 
 | Qué | Por qué se pospuso | Vuelve en |
 |---|---|---|
-| Tonos `desarrollado` y `principiante` | Expandir el glosario por sustitución da frases torpes y depende del idioma | H4 |
-| Prosa reescrita por IA (campo `prosa` de la receta) y su validación | Necesita el agente y el redactor | H4 |
+| ~~Tonos `desarrollado` y `principiante`~~ | ✔ hecho en H4, pero con IA validada (no por sustitución determinista): D047 | — |
+| ~~Prosa reescrita por IA y su validación~~ | ✔ hecho en H4 (D047) | — |
 | Variantes de gráfico en la receta (guardas con letras para B/N, crochet símbolos/texto, esquema por piezas, canesú continuo) | No existe un renderer que las dibuje; no se inventan opciones | Backlog guiado por `pedidos`; canesú continuo requiere decisión de Leo (D041) |
 | Poder *agregar* un gráfico (hoy solo se oculta uno existente) | Todos los gráficos que el motor genera ya aparecen por defecto | Junto con las variantes |
 | `fotos_portada` en la receta | Las fotos viajan aparte del documento en H2; se resuelve con el chat | H5 |
@@ -432,6 +432,9 @@ descartado con motivo).
 | Retirar el wizard (`web/app/page.tsx`) y el PDF de ReportLab | Hasta probar el taller con Marcela | H6 |
 | Verificar el build de Docker con pango | No se pudo probar en esta máquina | H6 (o antes si se despliega) |
 | Test previo roto: pasamontañas + punto tunecino (`tests/test_accessories_styles.py::test_base_stitch_and_weight_always_simulate`) | Ajeno al plan; falla en `main` sin cambios | Aparte, cuando se pueda |
+| La prosa reescrita no llega a las descargas con otros talles (ZIP por talle, o `elegir_talles`): el texto de un solo talle es otro texto y la clave no coincide | Reescribir por talle multiplica llamadas y costo; hoy esas descargas salen con el texto estándar | H5/H6: decidir si hace falta |
+| Costo de reescribir "todas" las instrucciones (~50 000 tokens con deepseek flash) | Aceptable por ahora; el caché del cliente evita repetir | Medir con uso real |
+| Regla 4 del prompt ("hacé solo lo pedido"): pedidos vagos se interpretan | Se ve en la lista de acciones y se deshace | Si molesta en el uso real |
 | Streaming del turno del agente | Medir primero si un turno tarda más de ~5 s | Después de H5 |
 | Cuentas de usuaria / proyectos entre dispositivos | Pregunta abierta para Leo (sección 11) | Sin fecha |
 
@@ -445,7 +448,7 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 | H1 | **hecho 2026-12-01** | `engine/recipe.py` (receta, validación, catálogo de gráficos, `componer`), `render/html.py` + temas `clasico`/`minimal`, PDF con WeasyPrint. Paridad: receta por defecto = mismo documento en 6 ejemplos + canesú. Recortes respecto del plan: ver "Ajustes de H1" abajo. Corregido de paso el solapamiento de textos en las guardas (`render/colorwork.py`). |
 | H2 | **hecho 2026-12-01** | `engine/proyecto.py` (estado, 9 acciones cerradas, transacción, patrones verificados), `api/proyectos.py` y tablas `proyectos`/`versiones`; vista HTML, PDF por idioma y talles (uno o ZIP por talle), deshacer/rehacer. 5 idiomas × 6 familias probados. Detalle en "Ajustes de H2". |
 | H3 | **hecho 2026-12-01** | `ai/agent.py` (+ `agent_basic.py`, `prompts/agent_v1.py`), `POST/GET /proyectos/{id}/mensajes`, tablas `mensajes` y `pedidos`, `make eval-agente`. **Con deepseek-v4.1-flash-fast (Refuseless): 15/15 casos, todos al primer intento, ~27 000 tokens.** Ver "Ajustes de H3". |
-| H4 | pendiente | |
+| H4 | **hecho 2026-12-01** | `engine/prosa.py`, `ai/prose.py`, acciones `reescribir_texto`/`aplicar_prosa`/`restaurar_texto`, campos `tono` y `prosa` de la receta. Con deepseek-v4.1-flash-fast: **19/19 casos** (4 nuevos de texto), reescritura del canesú con todas las cifras conservadas. Ver "Ajustes de H4". |
 | H5 | pendiente | |
 | H6 | pendiente | |
 
@@ -507,3 +510,31 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 - **Límite conocido:** un pedido vago ("hacelo más lindo") el modelo lo interpreta y
   cambia el estilo; queda visible en la lista de acciones y se deshace con un clic.
   Si molesta, endurecer la regla 4 del prompt.
+
+### Ajustes de H4
+
+- **Los tonos son reescritura por IA, no sustitución:** `desarrollado` (sin abreviaturas)
+  y `principiante` (más aclaraciones breves) los escribe el modelo pasaje por pasaje y el
+  código verifica que las cifras sean idénticas y en el mismo orden. Un pasaje que no pasa
+  queda con su texto original (el mensaje dice cuántos).
+- **Vocabulario del glosario:** los dígitos de abreviaturas como `m1l` o `2pjd` (y de su
+  significado "2 puntos juntos…") no cuentan como cifras; todo lo demás sí.
+- **Sin prosa vieja:** cada reescritura se guarda con el hash del texto original; si cambian
+  talle, hilo o idioma, el original cambia y vuelve el texto determinista. Se re-verifica al
+  mostrar.
+- **Por idioma:** `reescribir_texto` acepta `idioma` para dejar reescrito el texto de otro
+  idioma sin cambiar el del documento.
+- **API:** la vista del proyecto y el historial no devuelven los textos largos, solo
+  cuántos pasajes (`pasajes`). Prompt del agente pasó a v2.
+
+## 11c. Registro de decisiones
+
+Las decisiones de fondo viven en `DECISIONS.md`; este índice dice dónde está cada una.
+
+| Id | Decisión | Hito |
+|---|---|---|
+| D043 | Render único HTML → PDF con WeasyPrint; macOS/Docker requieren pango | H0 |
+| D044 | Receta de presentación cerrada en vez de documento por componentes | H1 |
+| D045 | Proyectos con versiones y acciones cerradas, transaccionales | H2 |
+| D046 | Agente de un solo JSON por turno (no tool calling); guardas de números | H3 |
+| D047 | Prosa por IA validada por cifras, con clave por hash del original | H4 |

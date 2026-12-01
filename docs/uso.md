@@ -207,3 +207,10 @@ cada pedido.
 - `GET /proyectos/{id}/mensajes` — la conversación.
 - Sin IA configurada responde un intérprete básico. `AI_MODEL_AGENT` elige otro
   modelo para el agente. Evaluación: `make eval-agente`.
+
+### Texto reescrito
+
+Acciones de `/acciones` y del agente: `reescribir_texto` (`tono`
+desarrollado|principiante, `secciones`, `indicacion`, `idioma`; solo desde el agente, usa
+IA), `aplicar_prosa` (textos ya reescritos; se rechaza si cambia alguna cifra) y
+`restaurar_texto`. La prosa es por idioma y solo se muestra donde el texto original no cambió.

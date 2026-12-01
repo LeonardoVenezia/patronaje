@@ -14,11 +14,12 @@ from datetime import date
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from engine.blocks import Block, BlockKind
 from engine.document import PatternDocument, build_document
 from engine.ir import Pattern
+from engine.prosa import aplicar_prosa
 
 
 class Seccion(StrEnum):
@@ -88,6 +89,19 @@ class Receta(BaseModel):
     estilo: Estilo = Field(default_factory=Estilo)
     titulo: str | None = Field(default=None, max_length=120)
     disenadora: str = Field(default="", max_length=80)
+    # Reescrituras de texto (engine/prosa.py): idioma -> clave del original -> texto.
+    # `tono` es la etiqueta de lo ultimo que se reescribio; el texto sale de `prosa`.
+    tono: Literal["abreviado", "desarrollado", "principiante"] = "abreviado"
+    prosa: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+    @field_validator("prosa")
+    @classmethod
+    def _prosa_acotada(cls, value: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+        if sum(len(v) for v in value.values()) > 600 or any(
+            len(text) > 2500 for texts in value.values() for text in texts.values()
+        ):
+            raise ValueError("demasiado texto reescrito")
+        return value
 
 
 @dataclass(frozen=True)
@@ -226,12 +240,13 @@ def aplicar_receta(document: PatternDocument, receta: Receta) -> PatternDocument
     order += [s for s in natural if s not in order]
     blocks = tuple(head) + tuple(b for s in order for b in groups[s])
     letters = {"auto": None, "letras": True, "valores": False}[receta.esquema]
-    return replace(
+    result = replace(
         document,
         blocks=blocks,
         schematic_letters=letters,
         title=receta.titulo.strip() if receta.titulo else document.title,
     )
+    return aplicar_prosa(result, receta.prosa.get(document.language, {}))
 
 
 def componer(

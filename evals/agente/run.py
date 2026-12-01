@@ -5,6 +5,7 @@ el ejecutor y no al modelo. Un caso pasa si el ultimo turno cumple `espera`."""
 from __future__ import annotations
 
 import asyncio
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -66,9 +67,16 @@ def _check(espera: dict[str, Any], before: Estado, after: Estado, result: Any, s
         fails.append(f"ease_cm = {after.params.ease_cm}")
     if "idioma" in espera and after.params.idioma != espera["idioma"]:
         fails.append(f"idioma = {after.params.idioma}")
+    if "tono" in espera and r.tono != espera["tono"]:
+        fails.append(f"tono = {r.tono}")
+    if espera.get("prosa_no_vacia") and not r.prosa:
+        fails.append("no hay texto reescrito")
+    if espera.get("prosa_vacia") and r.prosa:
+        fails.append("quedó texto reescrito")
     if "pedido" in espera and espera["pedido"] not in {p.tipo for p in result.pedidos}:
         fails.append(f"sin pedido {espera['pedido']}")
-    if espera.get("mensaje_pregunta") and "?" not in result.mensaje:
+    asks = ("?" in result.mensaje) or re.search(r"decime|contame|cu[aá]nt|indicame|dec[ií]", result.mensaje, re.I)
+    if espera.get("mensaje_pregunta") and not asks:
         fails.append("no preguntó")
     if espera.get("sin_numeros_inventados"):
         if result.estado is not None and result.estado.params != before.params:

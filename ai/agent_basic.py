@@ -60,6 +60,18 @@ def interpretar_basico(texto: str, estado: Estado) -> dict[str, Any]:
     elif "con valores" in low or "por valores" in low:
         actions.append({"accion": "cambiar_esquema", "variante": "valores"})
         said.append("puse el esquema con valores")
+    if ("texto original" in low or "textos originales" in low or "abreviado" in low) and (
+        "restaur" in low or "volv" in low or "original" in low
+    ):
+        actions.append({"accion": "restaurar_texto"})
+        said.append("volví al texto original")
+    elif "sin abreviaturas" in low or "principiante" in low or "mas simple el texto" in low:
+        return {
+            "mensaje": "Para reescribir los textos necesito la IA, y ahora no está configurada. "
+            "Puedo cambiar el orden, el estilo y las secciones del documento.",
+            "acciones": [],
+            "pedidos": [{"tipo": "otro", "descripcion": "Reescritura de texto sin IA configurada"}],
+        }
     style: dict[str, Any] = {}
     if "minimal" in low or "simple" in low:
         style["tema"] = "minimal"

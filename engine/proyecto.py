@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from engine.document import PatternDocument
 from engine.garments import generate_size_set
 from engine.ir import Pattern
+from engine.prosa import clave, glosario, mismas_cifras, unidades
 from engine.recipe import (
     Estilo,
     OpcionGrafico,
@@ -28,7 +29,7 @@ from engine.recipe import (
     secciones,
 )
 from engine.simulator import simulate
-from engine.spec import GarmentSpec, PatternParams
+from engine.spec import GarmentSpec, Language, PatternParams
 
 
 class ProyectoError(ValueError):
@@ -101,6 +102,28 @@ class CambiarPrenda(_Accion):
     parche: dict[str, Any]  # claves de `GarmentSpec`: correcciones de lo visto en la foto
 
 
+class ReescribirTexto(_Accion):
+    """Pedido de IA: se resuelve a `aplicar_prosa` (en `ai/agent.py`) antes de aplicar."""
+
+    accion: Literal["reescribir_texto"]
+    tono: Literal["desarrollado", "principiante"]
+    secciones: Literal["todas"] | list[str] = "todas"  # ids de `unidades`
+    indicacion: str = Field(default="", max_length=200)
+    idioma: Language | None = None  # None = el del documento
+
+
+class AplicarProsa(_Accion):
+    accion: Literal["aplicar_prosa"]
+    idioma: Language
+    tono: Literal["desarrollado", "principiante"]
+    textos: dict[str, str] = Field(max_length=400)  # clave del original -> texto
+
+
+class RestaurarTexto(_Accion):
+    accion: Literal["restaurar_texto"]
+    idioma: Language | Literal["todos"] = "todos"
+
+
 Accion = Annotated[
     OrdenarSecciones
     | MostrarOcultar
@@ -110,7 +133,10 @@ Accion = Annotated[
     | EditarPortada
     | ElegirTalles
     | CambiarParametros
-    | CambiarPrenda,
+    | CambiarPrenda
+    | ReescribirTexto
+    | AplicarProsa
+    | RestaurarTexto,
     Field(discriminator="accion"),
 ]
 ACCIONES: TypeAdapter[Accion] = TypeAdapter(Accion)
@@ -178,7 +204,35 @@ def aplicar_accion(estado: Estado, accion: Accion) -> Estado:
             return replace(estado, params=_parchar(estado.params, accion.parche, "parametros"))
         case CambiarPrenda():
             return replace(estado, spec=_parchar(estado.spec, accion.parche, "prenda"))
+        case ReescribirTexto():
+            raise ProyectoError("reescribir_texto necesita la IA: lo resuelve el agente")
+        case AplicarProsa():
+            return replace(estado, receta=_con_prosa(estado, accion))
+        case RestaurarTexto():
+            kept = {} if accion.idioma == "todos" else {
+                k: v for k, v in receta.prosa.items() if k != accion.idioma
+            }
+            update = {"prosa": kept, **({"tono": "abreviado"} if not kept else {})}
+            return replace(estado, receta=_validar_receta(receta, update))
     raise ProyectoError("accion desconocida")  # pragma: no cover
+
+
+def _con_prosa(estado: Estado, accion: AplicarProsa) -> Receta:
+    """Acepta solo reescrituras de pasajes que existen y con las mismas cifras."""
+    base = estado.receta.model_copy(update={"prosa": {}, "ocultas": set(), "graficos_ocultos": set()})
+    doc = documento(replace(estado, receta=base), accion.idioma)
+    glos = glosario(doc)
+    originals = {clave(doc.blocks[i].text): doc.blocks[i].text for u in unidades(doc) for i in u.bloques}
+    for key, text in accion.textos.items():
+        if key not in originals:
+            raise ProyectoError("reescritura de un pasaje que no existe (el patrón cambió)")
+        if not mismas_cifras(originals[key], text, glos):
+            raise ProyectoError("la reescritura cambia cifras del patrón: no se acepta")
+    merged = {**estado.receta.prosa.get(accion.idioma, {}), **accion.textos}
+    return _validar_receta(
+        estado.receta,
+        {"prosa": {**estado.receta.prosa, accion.idioma: merged}, "tono": accion.tono},
+    )
 
 
 def _validar_receta(receta: Receta, update: dict[str, Any]) -> Receta:

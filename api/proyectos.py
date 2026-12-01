@@ -72,6 +72,17 @@ def _load(project_id: str) -> tuple[VersionRecord, Estado]:
     return record, estado_desde_json(record.spec, record.params, record.receta)
 
 
+def _ligera(acciones: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Las acciones sin los textos reescritos (pueden ser muchos y largos)."""
+    out = []
+    for a in acciones:
+        if a.get("accion") == "aplicar_prosa":
+            a = {"accion": "aplicar_prosa", "idioma": a.get("idioma"), "tono": a.get("tono"),
+                 "pasajes": len(a.get("textos", {}))}
+        out.append(a)
+    return out
+
+
 def _view(project_id: str, record: VersionRecord, estado: Estado) -> dict[str, Any]:
     try:
         summary = resumir(estado)
@@ -84,10 +95,13 @@ def _view(project_id: str, record: VersionRecord, estado: Estado) -> dict[str, A
         "version": record.version,
         "puede_deshacer": record.version - 1 in versions,
         "puede_rehacer": record.version + 1 in versions,
-        "historial": [{"version": h.version, "acciones": json.loads(h.acciones)} for h in history],
+        "historial": [{"version": h.version, "acciones": _ligera(json.loads(h.acciones))} for h in history],
         "spec": estado.spec.model_dump(mode="json"),
         "params": estado.params.model_dump(mode="json"),
-        "receta": estado.receta.model_dump(mode="json"),
+        "receta": {
+            **estado.receta.model_dump(mode="json"),
+            "prosa": {lang: len(texts) for lang, texts in estado.receta.prosa.items()},
+        },
         "titulo": summary.titulo,
         "talles": summary.talles,
         "secciones": [s.value for s in summary.secciones],
@@ -269,7 +283,7 @@ async def conversar(request: Request, project_id: str, payload: Mensaje) -> dict
     view = _view(project_id, new_record, new_state)
     view["respuesta"] = {
         "mensaje": result.mensaje,
-        "acciones": result.acciones,
+        "acciones": _ligera(result.acciones),
         "pedidos": [p.model_dump() for p in result.pedidos],
         "modo": result.modo,
         "intentos": result.intentos,
