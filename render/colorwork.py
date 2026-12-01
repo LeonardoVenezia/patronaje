@@ -92,7 +92,7 @@ def render_colorwork_chart_svg(
         height = legend_top + len(used) * 24 + 30
     else:
         legend_top = 0.0
-        height = MARGIN_TOP + grid_h + 46
+        height = MARGIN_TOP + grid_h + 64  # sitio para la llave, su rotulo y la nota de lectura
     width = max(MIN_WIDTH, MARGIN_LEFT + grid_w + 60)
     name = t(f"colorwork.motif.{chart.motif}", lang)
     title = t("chart.colorwork_title", lang, n=chart.number, name=name)

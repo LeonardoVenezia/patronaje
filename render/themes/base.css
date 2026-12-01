@@ -1,0 +1,39 @@
+/* Estructura común a todos los temas. Los temas solo cambian variables y detalles. */
+html { font-family: var(--fuente); color: var(--tinta); }
+body { margin: 0; font-size: var(--cuerpo); line-height: var(--interlineado); }
+h1 { font-size: 1.43em; line-height: 1.25; color: var(--titulos); margin: 1.1em 0 .4em; break-after: avoid; }
+h2 { font-size: 1.14em; margin: .9em 0 .25em; break-after: avoid; }
+p { margin: 0 0 var(--espacio); }
+.step { padding-left: 1.1em; text-indent: -1.1em; margin-bottom: calc(var(--espacio) * 1.3); }
+.note { font-size: .9em; color: var(--suave); padding-left: .9em; text-indent: -.9em; margin-bottom: .2em; }
+.hl { color: var(--acento); font-weight: 700; }
+table { border-collapse: collapse; width: 100%; font-size: .9em; margin: .3em 0 .6em; break-inside: avoid; }
+th, td { border: 1px solid var(--linea); padding: .2em .45em; text-align: left; vertical-align: top; }
+th { background: var(--fondo-tabla); }
+td.hlcol, th.hlcol { background: var(--acento-suave); }
+figure { margin: .4em 0; text-align: center; break-inside: avoid; }
+figure svg, figure img { max-width: 100%; height: auto; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 .8em; margin: .4em 0; }
+.grid2 > div { break-inside: avoid; min-width: 0; }
+.grid2 svg { width: 100%; height: auto; }
+.grid2 p { font-size: .9em; color: var(--suave); }
+.pagebreak { break-after: page; height: 0; }
+.cover { text-align: center; break-after: page; padding-top: 1.5cm; }
+.cover h1.title { font-size: 2.6em; color: var(--tinta); margin: 0 0 .15em; border: 0; }
+.cover .sub { font-size: 1.25em; color: var(--suave); margin: 0 0 .3em; }
+.cover figure { margin-top: 1cm; }
+.cover .photos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 1cm; }
+.cover .photos img { max-height: 9cm; max-width: 45%; object-fit: contain; }
+.cover .photos.one img { max-height: 15cm; max-width: 80%; }
+
+@page { size: var(--papel); margin: 18mm 18mm 20mm;
+  @bottom-center { content: counter(page); font-size: 9pt; color: #666; }
+  @bottom-left { content: string(pie); font-size: 8.5pt; color: #666; } }
+.title { string-set: pie content(); }
+
+@media screen {
+  html { background: var(--fondo-pantalla); }
+  body { max-width: 210mm; margin: 24px auto; padding: 18mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); box-sizing: border-box; }
+  .pagebreak { border-top: 1px dashed var(--linea); margin: 1.5em 0; }
+  .cover { border-bottom: 1px dashed var(--linea); padding-bottom: 1.5em; margin-bottom: 1.5em; }
+}

@@ -97,7 +97,12 @@ _VALUE = rf"(?:\d+(?:[.,]\d+)?|{NOT_APPLICABLE})"
 _MULTI = re.compile(rf"({_VALUE}) \(({_VALUE}(?:, {_VALUE})*)\)")
 
 
-def _highlight(text: str, index: int | None, sizes: tuple[str, ...], lang: str) -> str:
+_PDF_MARK = '<font color="#9c4a2f"><b>{}</b></font>'
+
+
+def _highlight(
+    text: str, index: int | None, sizes: tuple[str, ...], lang: str, mark_fmt: str = _PDF_MARK
+) -> str:
     """Escapa y resalta el valor del talle `index` en cada grupo `a (b, c)`."""
     escaped = _esc(text)
     if index is None:
@@ -115,7 +120,7 @@ def _highlight(text: str, index: int | None, sizes: tuple[str, ...], lang: str) 
         values = [match.group(1), *[v.strip() for v in match.group(2).split(",")]]
         if local >= len(values):
             return match.group(0)
-        values[local] = f'<font color="#9c4a2f"><b>{values[local]}</b></font>'
+        values[local] = mark_fmt.format(values[local])
         return f"{values[0]} ({', '.join(values[1:])})"
 
     return _MULTI.sub(mark, escaped)

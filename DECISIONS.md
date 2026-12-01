@@ -856,7 +856,25 @@ Spike H0 (raglán de canesú con fair isle, talle M, 10 páginas): WeasyPrint
 esquema) se incrustan inline sin svglib y salen nítidos: texto, corchetes,
 franjas comprimidas y leyenda correctos al revisarlos como imagen.
 
-Requisitos: en macOS `brew install pango` y exportar
-`DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` al correr Python; en Docker
+Requisitos: en macOS `brew install pango` (`render_pdf` agrega
+`/opt/homebrew/lib` a la busqueda dentro del proceso: `uv` descarta `DYLD_*`
+del entorno de sus hijos, asi que exportarla no sirve); en Docker
 `libpango-1.0-0` y `libpangoft2-1.0-0` (agregados al Dockerfile, sin probar
 el build aquí).
+
+## D044 — Receta de presentación (H1 del agente) (2026-12-01)
+
+El agente edita una `Receta` cerrada (`engine/recipe.py`), no un documento nuevo
+por componentes. Se aplica sobre el `PatternDocument` existente: los bloques se
+agrupan por encabezado (`Block.label` lleva la clave i18n, campo antes sin uso en
+`DOC_HEADING`) y se reordenan u ocultan. El contenido numérico sale siempre de
+`build_document`; con la receta por defecto el documento es idéntico (test de
+paridad). Reglas: no se ocultan materiales, muestra, instrucciones ni
+abreviaturas; el acento exige contraste WCAG AA (4,5) sobre blanco; el título no
+admite dígitos. `PatternDocument.schematic_letters` permite elegir esquema con
+letras o con valores.
+
+También: `render/html.py` genera el HTML único de vista previa y PDF (D043);
+`_highlight` de `render/pdf.py` acepta el formato de marcado para reutilizarse.
+Corrección menor: la guarda de jacquard sin leyenda tenía el rótulo de la llave
+pisado por la nota de lectura (`render/colorwork.py`, alto del SVG +18).

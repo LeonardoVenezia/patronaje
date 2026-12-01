@@ -85,6 +85,8 @@ class PatternDocument:
     palette: tuple[str, ...] = ()
     # Grafico completo del canesu (BlockKind.YOKE_CHART), si hay guardas.
     yoke_overview: YokeOverview | None = None
+    # Esquema con letras (True) o con valores (False); None = automatico (letras si hay varios talles).
+    schematic_letters: bool | None = None
 
 
 def _kinds(patterns: list[Pattern]) -> set[StitchKind]:
@@ -395,7 +397,8 @@ def build_document(
     blocks: list[Block] = []
 
     def heading(key: str) -> None:
-        blocks.append(Block(BlockKind.DOC_HEADING, t(key, language)))
+        # label = clave i18n: identifica la seccion para la receta (engine/recipe.py).
+        blocks.append(Block(BlockKind.DOC_HEADING, t(key, language), label=key))
 
     def line(text: str) -> None:
         blocks.append(Block(BlockKind.LINE, text))

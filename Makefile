@@ -1,4 +1,3 @@
-export DYLD_FALLBACK_LIBRARY_PATH := /opt/homebrew/lib:$(DYLD_FALLBACK_LIBRARY_PATH)
 UV ?= $(HOME)/.local/bin/uv
 PY := $(UV) run python
 ENV_FILE := $(if $(wildcard .env),--env-file .env,)

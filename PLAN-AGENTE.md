@@ -418,9 +418,30 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 | Hito | Estado | Notas |
 |---|---|---|
 | H0 | **hecho 2026-12-01** | WeasyPrint 70: 0,32 s/10 págs, SVG del canesú fiel. D043. Falta probar el build de Docker. Suite: 4628 ok, 1 falla previa (`tests/test_home.py::test_every_home_piece_simulates`, falla también en HEAD limpio; no tocada). |
-| H1 | pendiente | |
+| H1 | **hecho 2026-12-01** | `engine/recipe.py` (receta, validación, catálogo de gráficos, `componer`), `render/html.py` + temas `clasico`/`minimal`, PDF con WeasyPrint. Paridad: receta por defecto = mismo documento en 6 ejemplos + canesú. Recortes respecto del plan: ver "Ajustes de H1" abajo. Corregido de paso el solapamiento de textos en las guardas (`render/colorwork.py`). |
 | H2 | pendiente | |
 | H3 | pendiente | |
 | H4 | pendiente | |
 | H5 | pendiente | |
 | H6 | pendiente | |
+
+### Ajustes de H1 (lo que cambió respecto de las secciones 3 y 4)
+
+- **Receta más chica:** `orden` es una preferencia (lo ausente se ignora, lo que falta
+  va al final), `ocultas`, `graficos_ocultos` (ids del catálogo), `esquema`
+  (auto/letras/valores), `talles`, `resaltar`, `estilo`, `titulo` (sin dígitos),
+  `disenadora`. Sin `prosa` ni `fotos_portada` todavía (H4/H5: las fotos viajan aparte).
+- **Tono:** solo `abreviado` por ahora. `desarrollado`/`principiante` pasan a H4: expandir
+  el glosario por sustitución da frases torpes y depende del idioma.
+- **Variantes de gráfico:** no hay `variante` en la receta hasta que exista un renderer
+  que la dibuje (p. ej. guardas con letras para B/N). El catálogo ya expone ids estables
+  (`canesu-completo`, `guarda-N`, `puntos-N`, `aumentos-X`).
+- **Catálogo** vive en `engine/recipe.py` (no en un módulo aparte). Temas: solo
+  `clasico` y `minimal`; `calido`/`editorial` en H6. Tipografías: `serif`/`sans`.
+- **Cómo se aplica:** `componer(patterns, receta)` arma el documento actual y luego
+  agrupa los bloques por encabezado (`Block.label` = clave i18n) para reordenar/ocultar;
+  el contenido numérico nunca se toca.
+- **macOS:** `uv run` descarta `DYLD_*`; `render_pdf` fija la ruta de Homebrew dentro del
+  proceso (ver D043).
+- **Fallo previo ajeno:** `tests/test_accessories_styles.py::test_base_stitch_and_weight_always_simulate`
+  (pasamontañas + punto tunecino) falla también sin estos cambios.
