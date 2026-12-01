@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -113,3 +114,60 @@ def test_download_one_document_or_one_per_size(client: TestClient) -> None:
     names = sorted(zipfile.ZipFile(io.BytesIO(many.content)).namelist())
     assert [n.rsplit("-", 1)[1] for n in names] == ["M.pdf", "S.pdf"]
     assert client.get(f"/proyectos/{pid}/pdf?talles=ZZ").status_code == 422
+
+
+def test_chat_turn_edits_the_document_and_keeps_the_conversation(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_AI", "1")
+    pid = _crear(client)["id"]
+    turn = client.post(f"/proyectos/{pid}/mensajes", json={"texto": "sacá la descripción"}).json()
+    assert turn["version"] == 2 and "descripcion" in turn["receta"]["ocultas"]
+    assert turn["respuesta"]["modo"] == "basico" and turn["respuesta"]["acciones"]
+    chat = client.get(f"/proyectos/{pid}/mensajes").json()
+    assert [m["rol"] for m in chat] == ["persona", "asistente"] and chat[1]["version"] == 2
+    # El turno es una version: se deshace entero.
+    assert "descripcion" not in client.post(f"/proyectos/{pid}/deshacer").json()["receta"]["ocultas"]
+    # Una consulta sin cambios no crea version.
+    same = client.post(f"/proyectos/{pid}/mensajes", json={"texto": "hacelo más lindo"}).json()
+    assert same["version"] == 1 and same["respuesta"]["acciones"] == []
+    assert client.post(f"/proyectos/{pid}/mensajes", json={"texto": ""}).status_code == 422
+
+
+def test_without_ai_configured_the_workshop_still_answers(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("FAKE_AI", "AI_MODEL", "AI_BASE_URL", "AI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    pid = _crear(client)["id"]
+    reply = client.post(f"/proyectos/{pid}/mensajes", json={"texto": "poné el esquema con letras"}).json()
+    assert reply["respuesta"]["modo"] == "basico" and reply["receta"]["esquema"] == "letras"
+
+
+def test_requests_are_stored_and_conflicts_are_detected(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ai.agent import Pedido, ResultadoTurno
+    from api import proyectos
+    from api.storage import projects_from_env
+    from engine.proyecto import estado_a_json
+
+    pid = _crear(client)["id"]
+
+    async def wishes(estado, historial, texto, *, config):  # type: ignore[no-untyped-def]
+        return ResultadoTurno("No existe.", [], None, [Pedido(tipo="grafico_faltante", descripcion="x")])
+
+    monkeypatch.setattr(proyectos, "turno", wishes)
+    client.post(f"/proyectos/{pid}/mensajes", json={"texto": "un gráfico raro"})
+    with projects_from_env()._connect() as connection:
+        assert connection.execute("SELECT tipo FROM pedidos").fetchone()["tipo"] == "grafico_faltante"
+
+    async def racing(estado, historial, texto, *, config):  # type: ignore[no-untyped-def]
+        # Mientras el agente "piensa", otra pestaña edita el proyecto.
+        other = replace(estado, receta=estado.receta.model_copy(update={"esquema": "valores"}))
+        projects_from_env().add_version(pid, estado_a_json(other), "[]")
+        return ResultadoTurno("Listo.", [{"accion": "cambiar_esquema", "variante": "letras"}], estado)
+
+    monkeypatch.setattr(proyectos, "turno", racing)
+    assert client.post(f"/proyectos/{pid}/mensajes", json={"texto": "x"}).status_code == 409
+    assert client.get(f"/proyectos/{pid}").json()["receta"]["esquema"] == "valores"

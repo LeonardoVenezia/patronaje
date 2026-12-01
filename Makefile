@@ -3,7 +3,7 @@ PY := $(UV) run python
 ENV_FILE := $(if $(wildcard .env),--env-file .env,)
 export PATH := $(HOME)/.local/bin:$(PATH)
 
-.PHONY: eval-fotos patron setup web-install test lint typecheck eval demo dev api web e2e pdf examples clean
+.PHONY: eval-agente eval-fotos patron setup web-install test lint typecheck eval demo dev api web e2e pdf examples clean
 
 setup:
 	$(UV) sync --all-groups
@@ -25,6 +25,10 @@ eval:
 	$(PY) -m evals.run_eval
 
 # Fotos reales en evals/photos (ver su README). Usa la IA real del .env.
+# Conversaciones guionadas del agente. IA real si el .env la tiene; FAKE_AI=1 = interprete basico.
+eval-agente:
+	$(UV) run $(ENV_FILE) python -m evals.agente.run
+
 eval-fotos:
 	$(UV) run $(ENV_FILE) python -m evals.run_photos
 

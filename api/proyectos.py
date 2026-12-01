@@ -16,8 +16,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
+from ai.agent import turno
+from ai.config import AIConfig
+from ai.errors import AIConfigError
 from api.ratelimit import limiter_from_env
-from api.storage import VersionRecord, projects_from_env
+from api.storage import VersionConflict, VersionRecord, projects_from_env
 from engine.proyecto import (
     Estado,
     ProyectoError,
@@ -43,6 +46,10 @@ class NuevoProyecto(BaseModel):
     spec: GarmentSpec
     params: PatternParams = Field(default_factory=PatternParams)
     receta: Receta = Field(default_factory=Receta)
+
+
+class Mensaje(BaseModel):
+    texto: str = Field(min_length=1, max_length=2000)
 
 
 class Acciones(BaseModel):
@@ -113,16 +120,21 @@ def ver(project_id: str) -> dict[str, Any]:
 def editar(request: Request, project_id: str, payload: Acciones) -> dict[str, Any]:
     """Aplica las acciones como una sola transaccion: una version nueva o ninguna."""
     _check_rate(request)
-    _, estado = _load(project_id)
+    record, estado = _load(project_id)
     try:
         acciones = leer_acciones(payload.acciones)
         nuevo = aplicar(estado, acciones)
     except ProyectoError as exc:
         raise _invalid(exc) from exc
-    store = projects_from_env()
-    store.add_version(
-        project_id, estado_a_json(nuevo), json.dumps(payload.acciones, ensure_ascii=False)
-    )
+    try:
+        projects_from_env().add_version(
+            project_id,
+            estado_a_json(nuevo),
+            json.dumps(payload.acciones, ensure_ascii=False),
+            expected=record.version,
+        )
+    except VersionConflict as exc:
+        raise HTTPException(status_code=409, detail="el proyecto cambió mientras se procesaba el pedido") from exc
     record, estado = _load(project_id)
     return _view(project_id, record, estado)
 
@@ -212,3 +224,56 @@ def descargar(
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
     )
+
+
+@router.get("/{project_id}/mensajes")
+def conversacion(project_id: str) -> list[dict[str, Any]]:
+    _load(project_id)
+    return projects_from_env().messages(project_id)
+
+
+@router.post("/{project_id}/mensajes")
+async def conversar(request: Request, project_id: str, payload: Mensaje) -> dict[str, Any]:
+    """Un turno con el agente: la persona pide, el agente edita el documento.
+    Sin IA configurada responde el interprete basico (el taller sigue andando)."""
+    _check_rate(request)
+    record, estado = _load(project_id)
+    store = projects_from_env()
+    history = [
+        ("persona" if m["rol"] == "persona" else "asistente", m["texto"])
+        for m in store.messages(project_id, limit=12)
+    ]
+    try:
+        config = AIConfig.from_env()
+    except AIConfigError:
+        config = AIConfig(provider="none", base_url=None, api_key=None, model="fake", fake=True)
+    result = await turno(estado, history, payload.texto, config=config)
+    version = record.version
+    if result.estado is not None:
+        try:
+            version = store.add_version(
+                project_id,
+                estado_a_json(result.estado),
+                json.dumps(result.acciones, ensure_ascii=False),
+                expected=record.version,
+            )
+        except VersionConflict as exc:
+            raise HTTPException(status_code=409, detail="el proyecto cambió mientras se procesaba el pedido") from exc
+    store.add_message(project_id, "persona", payload.texto, "[]", record.version)
+    store.add_message(
+        project_id, "asistente", result.mensaje, json.dumps(result.acciones, ensure_ascii=False), version
+    )
+    for pedido in result.pedidos:
+        store.add_request(project_id, pedido.tipo, pedido.descripcion)
+    new_record, new_state = _load(project_id)
+    view = _view(project_id, new_record, new_state)
+    view["respuesta"] = {
+        "mensaje": result.mensaje,
+        "acciones": result.acciones,
+        "pedidos": [p.model_dump() for p in result.pedidos],
+        "modo": result.modo,
+        "intentos": result.intentos,
+        "tokens": result.usage.total_tokens,
+        "costo_usd": result.usage.cost_usd,
+    }
+    return view

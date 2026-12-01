@@ -544,3 +544,10 @@ Fuente: `MEJORAS.md` §4 (zoom de Leo sobre el gráfico unificado,
 - [x] Tests: `yoke_segments` particiona las vueltas sin huecos y cada tipo
   de segmento aparece en el SVG con su numeración/rango; suite, `ruff` y
   `mypy` en verde (mismo rojo preexistente de `test_home`).
+
+## Agente conversacional (PLAN-AGENTE.md)
+
+- H0 (WeasyPrint), H1 (receta + HTML/PDF), H2 (proyectos, versiones, descarga) y
+  H3 (agente) hechos el 2026-12-01. Verificado: suite completa en verde salvo un
+  test previo ajeno (`test_base_stitch_and_weight_always_simulate`); `make eval-agente`
+  con IA real 15/15. Falta la web (H5) y la prosa por IA (H4).

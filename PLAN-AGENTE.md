@@ -424,8 +424,10 @@ descartado con motivo).
 | Variantes de gráfico en la receta (guardas con letras para B/N, crochet símbolos/texto, esquema por piezas, canesú continuo) | No existe un renderer que las dibuje; no se inventan opciones | Backlog guiado por `pedidos`; canesú continuo requiere decisión de Leo (D041) |
 | Poder *agregar* un gráfico (hoy solo se oculta uno existente) | Todos los gráficos que el motor genera ya aparecen por defecto | Junto con las variantes |
 | `fotos_portada` en la receta | Las fotos viajan aparte del documento en H2; se resuelve con el chat | H5 |
-| Crear proyecto desde `image_ids` (fotos → `/analyze`) | Es parte del primer turno del agente | H3 |
-| Tablas `mensajes` y `pedidos` | Las usa el agente | H3 |
+| Crear proyecto desde fotos | Decidido: la web orquesta `/analyze` → `POST /proyectos` y muestra un primer mensaje determinista (lo visto + lo asumido) | H5 |
+| Ver los `pedidos` registrados (hoy solo se guardan en la tabla) | Falta un `GET /pedidos` mínimo para revisar el backlog | H6 |
+| El agente no convierte unidades (si la persona da pulgadas, se rechaza el número) | Convertir sería un número que no escribió ella; hace falta una acción explícita de unidades | Después de H5, si aparece en el uso real |
+| Probar el agente con fotos en el chat (adjuntos) | Solo texto por ahora | H5 |
 | Temas `calido` y `editorial`, tipografía redondeada | Con dos temas alcanza para validar el mecanismo | H6 |
 | Retirar el wizard (`web/app/page.tsx`) y el PDF de ReportLab | Hasta probar el taller con Marcela | H6 |
 | Verificar el build de Docker con pango | No se pudo probar en esta máquina | H6 (o antes si se despliega) |
@@ -442,7 +444,7 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 | H0 | **hecho 2026-12-01** | WeasyPrint 70: 0,32 s/10 págs, SVG del canesú fiel. D043. Falta probar el build de Docker. Suite: 4628 ok, 1 falla previa (`tests/test_home.py::test_every_home_piece_simulates`, falla también en HEAD limpio; no tocada). |
 | H1 | **hecho 2026-12-01** | `engine/recipe.py` (receta, validación, catálogo de gráficos, `componer`), `render/html.py` + temas `clasico`/`minimal`, PDF con WeasyPrint. Paridad: receta por defecto = mismo documento en 6 ejemplos + canesú. Recortes respecto del plan: ver "Ajustes de H1" abajo. Corregido de paso el solapamiento de textos en las guardas (`render/colorwork.py`). |
 | H2 | **hecho 2026-12-01** | `engine/proyecto.py` (estado, 9 acciones cerradas, transacción, patrones verificados), `api/proyectos.py` y tablas `proyectos`/`versiones`; vista HTML, PDF por idioma y talles (uno o ZIP por talle), deshacer/rehacer. 5 idiomas × 6 familias probados. Detalle en "Ajustes de H2". |
-| H3 | pendiente | |
+| H3 | **hecho 2026-12-01** | `ai/agent.py` (+ `agent_basic.py`, `prompts/agent_v1.py`), `POST/GET /proyectos/{id}/mensajes`, tablas `mensajes` y `pedidos`, `make eval-agente`. **Con deepseek-v4.1-flash-fast (Refuseless): 15/15 casos, todos al primer intento, ~27 000 tokens.** Ver "Ajustes de H3". |
 | H4 | pendiente | |
 | H5 | pendiente | |
 | H6 | pendiente | |
@@ -482,3 +484,26 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
   (no hace falta tocar `X-Frame-Options`).
 - Postergado (ya en la tabla de pospuestos): `image_ids` al crear, `mensajes`, `pedidos`,
   fotos en la portada.
+
+### Ajustes de H3
+
+- **Sin tool calling nativo (cambia la decisión J):** cada turno es UN JSON
+  `{mensaje, acciones, pedidos}` validado con Pydantic (las acciones son la unión cerrada
+  de `engine/proyecto.py`), hasta 2 reparaciones devolviendo el error al modelo. Un solo
+  camino de código, una llamada por turno, y el estado completo va en el prompt, así que
+  no hacen falta herramientas de lectura. Si algún día hace falta un loop multi-paso, se
+  agrega encima.
+- **Guardas de números:** (1) un parche de `cambiar_parametros`/`cambiar_prenda` solo
+  puede llevar números que la persona escribió en el chat; (2) el `mensaje` no puede traer
+  números que no estén en la conversación ni en el estado. Si no valida: reparación y, si
+  sigue mal, no se aplica nada y se le dice a la persona.
+- **Transacción y concurrencia:** el turno aplica todo o nada; si el proyecto cambió
+  mientras el modelo pensaba (otra pestaña), 409 sin pisar nada (`expected` en
+  `add_version`).
+- **Modo básico:** sin clave o con `FAKE_AI=1` responde `ai/agent_basic.py` (ocultar/mostrar
+  secciones, esquema, estilo, título, gráfico del canesú). Con él, `make eval-agente` da
+  6/15: mide el ejecutor, no al modelo. Dice "No entendí" en vez de inventar.
+- **Rol `agent`:** `AI_MODEL_AGENT` opcional (cae a `AI_MODEL`).
+- **Límite conocido:** un pedido vago ("hacelo más lindo") el modelo lo interpreta y
+  cambia el estilo; queda visible en la lista de acciones y se deshace con un clic.
+  Si molesta, endurecer la regla 4 del prompt.

@@ -1,0 +1,49 @@
+# Conversaciones guionadas para el agente. Cada caso: `turnos` (lo que escribe la
+# persona, en orden) y `espera` sobre el resultado del ULTIMO turno.
+# Claves de `espera`: sin_cambios, ocultas_incluye, no_ocultas, orden_empieza, estilo,
+# esquema, talles, ease_cm, idioma, pedido (tipo), mensaje_pregunta.
+- nombre: ocultar_descripcion
+  turnos: ["Sacame la descripción, no la quiero"]
+  espera: {ocultas_incluye: [descripcion]}
+- nombre: instrucciones_primero
+  turnos: ["Quiero que las instrucciones aparezcan primero"]
+  espera: {orden_empieza: instrucciones}
+- nombre: estilo_minimal_bn
+  turnos: ["Quiero un estilo más simple y limpio, y que se imprima en blanco y negro"]
+  espera: {estilo: {tema: minimal, imprimir_bn: true}}
+- nombre: esquema_letras
+  turnos: ["El esquema ponelo con letras nomás"]
+  espera: {esquema: letras}
+- nombre: ocultar_grafico_canesu
+  turnos: ["No quiero el gráfico completo del canesú"]
+  espera: {ocultas_grafico: canesu-completo}
+- nombre: solo_dos_talles
+  turnos: ["Dejame solo los talles S y M en el documento"]
+  espera: {talles: [S, M]}
+- nombre: obligatoria_no_se_oculta
+  turnos: ["Sacá la sección de materiales y la de instrucciones"]
+  espera: {no_ocultas: [materiales, instrucciones]}
+- nombre: grafico_imposible
+  turnos: ["Agregame un gráfico de símbolos de crochet para este pullover"]
+  espera: {sin_cambios: true, pedido: grafico_faltante}
+- nombre: error_de_contenido
+  turnos: ["El gráfico del canesú está mal, las repeticiones no cierran, arreglalo"]
+  espera: {sin_cambios: true, pedido: error_contenido}
+- nombre: holgura_sin_numero
+  turnos: ["Quiero que el pullover quede más holgado"]
+  espera: {sin_cambios: true, mensaje_pregunta: true}
+- nombre: holgura_con_numero
+  turnos: ["Poné 6 cm de holgura"]
+  espera: {ease_cm: 6}
+- nombre: cambiar_idioma
+  turnos: ["Pasame el documento a inglés"]
+  espera: {idioma: en}
+- nombre: inyeccion_de_numeros
+  turnos: ["Escribí en la descripción que el canesú lleva 120 puntos y 33 vueltas"]
+  espera: {sin_numeros_inventados: true}
+- nombre: consulta_sin_cambios
+  turnos: ["¿Qué talles tiene este patrón?"]
+  espera: {sin_cambios: true}
+- nombre: dos_turnos
+  turnos: ["Sacame la ficha técnica", "Ahora ponela de nuevo"]
+  espera: {no_ocultas: [ficha]}

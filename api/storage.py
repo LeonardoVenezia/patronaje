@@ -66,6 +66,23 @@ class Database:
                     creado TEXT NOT NULL,
                     PRIMARY KEY (proyecto_id, version)
                 );
+                CREATE TABLE IF NOT EXISTS mensajes (
+                    proyecto_id TEXT NOT NULL,
+                    n INTEGER NOT NULL,
+                    rol TEXT NOT NULL,
+                    texto TEXT NOT NULL,
+                    acciones_json TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    creado TEXT NOT NULL,
+                    PRIMARY KEY (proyecto_id, n)
+                );
+                CREATE TABLE IF NOT EXISTS pedidos (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    proyecto_id TEXT NOT NULL,
+                    tipo TEXT NOT NULL,
+                    descripcion TEXT NOT NULL,
+                    creado TEXT NOT NULL
+                );
                 """
             )
 
@@ -163,6 +180,10 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+class VersionConflict(Exception):
+    """El proyecto cambio mientras se procesaba un pedido."""
+
+
 class ProjectStore(Database):
     """Proyectos con historial lineal de versiones (deshacer/rehacer por turno)."""
 
@@ -218,8 +239,11 @@ class ProjectStore(Database):
             for r in rows
         ]
 
-    def add_version(self, project_id: str, state: tuple[str, str, str], actions: str) -> int:
-        """Nueva version despues de la actual; lo que habia para rehacer se descarta."""
+    def add_version(
+        self, project_id: str, state: tuple[str, str, str], actions: str, *, expected: int | None = None
+    ) -> int:
+        """Nueva version despues de la actual; lo que habia para rehacer se descarta.
+        `expected`: la version sobre la que se trabajo; si cambio mientras tanto, VersionConflict."""
         now = _now()
         with self._connect() as connection:
             row = connection.execute(
@@ -227,6 +251,8 @@ class ProjectStore(Database):
             ).fetchone()
             if row is None:
                 raise KeyError(project_id)
+            if expected is not None and int(row["version_actual"]) != expected:
+                raise VersionConflict(project_id)
             version = int(row["version_actual"]) + 1
             connection.execute(
                 "DELETE FROM versiones WHERE proyecto_id = ? AND version >= ?", (project_id, version)
@@ -244,6 +270,38 @@ class ProjectStore(Database):
                 (version, now, project_id),
             )
         return version
+
+    def add_message(
+        self, project_id: str, role: str, text: str, actions: str = "[]", version: int = 0
+    ) -> None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(n), 0) + 1 AS n FROM mensajes WHERE proyecto_id = ?", (project_id,)
+            ).fetchone()
+            connection.execute(
+                "INSERT INTO mensajes VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (project_id, row["n"], role, text, actions, version, _now()),
+            )
+
+    def messages(self, project_id: str, limit: int = 200) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT n, rol, texto, acciones_json, version, creado FROM mensajes"
+                " WHERE proyecto_id = ? ORDER BY n DESC LIMIT ?",
+                (project_id, limit),
+            ).fetchall()
+        return [
+            {"n": r["n"], "rol": r["rol"], "texto": r["texto"],
+             "acciones": json.loads(r["acciones_json"]), "version": r["version"], "creado": r["creado"]}
+            for r in reversed(rows)
+        ]
+
+    def add_request(self, project_id: str, kind: str, description: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO pedidos (proyecto_id, tipo, descripcion, creado) VALUES (?, ?, ?, ?)",
+                (project_id, kind, description, _now()),
+            )
 
     def move(self, project_id: str, delta: int) -> int | None:
         """Deshacer (-1) o rehacer (+1). None si no hay version en esa direccion."""

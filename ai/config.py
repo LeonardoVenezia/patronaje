@@ -14,7 +14,7 @@ from typing import Literal
 
 from ai.errors import AIConfigError
 
-Role = Literal["extractor", "writer", "critic"]
+Role = Literal["extractor", "writer", "critic", "agent"]
 
 
 def _as_bool(value: str | None) -> bool:
@@ -50,6 +50,7 @@ class AIConfig:
     model_extractor: str | None = None
     model_writer: str | None = None
     model_critic: str | None = None
+    model_agent: str | None = None
     fake: bool = False
     timeout_s: float = 60.0
     max_retries: int = 2
@@ -77,6 +78,7 @@ class AIConfig:
             model_extractor=(values.get("AI_MODEL_EXTRACTOR") or "").strip() or None,
             model_writer=(values.get("AI_MODEL_WRITER") or "").strip() or None,
             model_critic=(values.get("AI_MODEL_CRITIC") or "").strip() or None,
+            model_agent=(values.get("AI_MODEL_AGENT") or "").strip() or None,
             fake=fake,
             timeout_s=_as_float(values.get("AI_TIMEOUT_S"), 60.0),
             max_retries=_as_int(values.get("AI_MAX_RETRIES"), 2),
@@ -93,6 +95,7 @@ class AIConfig:
             "extractor": self.model_extractor,
             "writer": self.model_writer,
             "critic": self.model_critic,
+            "agent": self.model_agent,
         }[role]
         chosen = specific or self.model
         if chosen is None:

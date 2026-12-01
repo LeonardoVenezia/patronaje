@@ -890,3 +890,17 @@ proceso). Persistencia SQLite: `proyectos` + `versiones` (50 por proyecto,
 historial lineal). Alternativa descartada: guardar el IR del patrón (ocupa más y
 puede quedar desfasado del motor). Idiomas: se regenera el patrón con
 `params.idioma` pedido, como ya hacía `_in_language`.
+
+## D046 — Agente de un solo JSON por turno (H3 del agente) (2026-12-01)
+
+Cambia D-J del plan: en vez de tool calling nativo (loop de varias llamadas),
+cada turno es una llamada que devuelve `{mensaje, acciones, pedidos}`, validada
+con Pydantic y aplicada como transaccion (`engine/proyecto.aplicar`). Motivos:
+un modelo barato es mas fiable con una salida estructurada unica y reparacion
+acotada (2) que con un loop de herramientas; el estado cabe en el prompt; menos
+codigo. Invariante de numeros: parches solo con numeros escritos por la persona;
+el mensaje no inventa numeros (`ai/agent._check_numbers`). Pedidos imposibles o
+reportes de error de contenido se registran en `pedidos` y el agente lo dice
+(no finge arreglar). Sin IA: interprete basico (`ai/agent_basic.py`).
+Evaluacion real (deepseek-v4.1-flash-fast via Refuseless): 15/15 casos de
+`evals/agente/casos.yaml`, todos al primer intento.

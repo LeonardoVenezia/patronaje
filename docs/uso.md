@@ -197,3 +197,13 @@ cada pedido.
 - `GET /proyectos/{id}/pdf?lang=&talles=todos|M,L&modo=uno|por_talle&papel=` —
   PDF, o ZIP con un PDF por talle. El PDF necesita pango (macOS:
   `brew install pango`).
+
+### Conversación con el agente
+
+- `POST /proyectos/{id}/mensajes` — `{texto}`; un turno: el agente cambia la
+  presentación (o contesta/anota un pedido). Una versión nueva por turno (se
+  deshace con `/deshacer`). Devuelve el proyecto y `respuesta` (mensaje, acciones
+  aplicadas, pedidos, modo `ia`|`basico`). 409 si el proyecto cambió mientras tanto.
+- `GET /proyectos/{id}/mensajes` — la conversación.
+- Sin IA configurada responde un intérprete básico. `AI_MODEL_AGENT` elige otro
+  modelo para el agente. Evaluación: `make eval-agente`.
