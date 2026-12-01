@@ -364,3 +364,15 @@ def test_pdf_and_serialization(category: Category) -> None:
     again = pattern_from_dict(pattern_to_dict(pattern))
     assert again.sections == pattern.sections
     assert simulate(again).ok
+
+
+def test_tiny_cozy_with_super_bulky_yarn_declares_minimum_size() -> None:
+    # Regresion (caso de hypothesis): el minimo de 16 puntos excede la medida
+    # pedida; se declara con un aviso y el patron igual simula.
+    spec = _spec(Category.COZY, Technique.NEEDLES, objeto_funda=CozyItem.BOTTLE)
+    params = PatternParams(peso_hilo=YarnWeight.SUPER_BULKY)
+    base = generate(spec, params)
+    diameter = base.measurements[0].value_cm / pi * 0.8125
+    pattern = generate(spec, params.model_copy(update={"dimensiones_cm": {"diameter": diameter}}))
+    assert simulate(pattern).ok
+    assert any(w.code == "home_cozy_min_size" for w in pattern.warnings)

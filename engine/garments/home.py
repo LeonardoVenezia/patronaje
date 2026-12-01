@@ -679,7 +679,9 @@ def generate_pillow(spec: GarmentSpec, params: PatternParams) -> Pattern:
         )
         sections = [front.section, back.section]
         measurements = [
-            Measurement("width", front.width_cm, dims[0], max(1.5, 1.0 / ctx.spc), "width"),
+            Measurement(
+                "width", front.width_cm, dims[0], max(1.5, 1.0 / ctx.spc, multiple / ctx.spc + 0.01), "width"
+            ),
             Measurement("length", front.length_cm, dims[1], max(1.0, 1.0 / ctx.rpc + 0.01), "length"),
         ]
         finishing = [Note("finishing.home.pillow_envelope", {"n": back.section.meta["band_rows"]})]
@@ -952,14 +954,15 @@ def _round_cozy(spec: GarmentSpec, params: PatternParams, item: CozyItem) -> Pat
         note_keys=("home.note.walls_continue",),
     )
     sections = [base, walls]
+    wanted_circ = circumference(diameter)
+    circ_tolerance = sectors / ctx.spc / 2 + 0.01
+    if count / ctx.spc - wanted_circ > circ_tolerance:
+        # El minimo de 2 sectores (circulo no degenerado) no deja achicar mas:
+        # lana muy gruesa para un objeto muy chico. Se declara, no se esconde.
+        circ_tolerance = count / ctx.spc - wanted_circ + 0.01
+        warnings.append(Warning("home_cozy_min_size", "warning.home.cozy_min_size"))
     measurements = [
-        Measurement(
-            "circumference",
-            count / ctx.spc,
-            circumference(diameter),
-            sectors / ctx.spc / 2 + 0.01,
-            "circumference",
-        ),
+        Measurement("circumference", count / ctx.spc, wanted_circ, circ_tolerance, "circumference"),
         Measurement("height", rounds / ctx.rpc, height, max(1.0, 0.5 / ctx.rpc + 0.01), "length"),
     ]
     if top_count is not None and top is not None:
