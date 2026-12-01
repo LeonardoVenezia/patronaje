@@ -75,6 +75,48 @@ class Estilo(BaseModel):
     papel: Literal["A4", "Letter"] = "A4"
 
 
+Posicion = Literal[
+    "sup_izq", "sup_centro", "sup_der", "centro_izq", "centro", "centro_der",
+    "inf_izq", "inf_centro", "inf_der",
+]  # fmt: skip
+_FOTO = re.compile(r"^foto-\d{1,3}$")
+
+
+class Fondo(BaseModel):
+    """Una foto del proyecto detras de la portada, desenfocada y velada de blanco."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    foto: str
+    desenfoque: int = Field(default=8, ge=0, le=20)  # radio, en pixeles de una imagen de ~1400
+    velo: int = Field(default=55, ge=0, le=90)  # % de blanco encima, para que el texto se lea
+
+
+class Decoracion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    foto: str
+    posicion: Posicion = "inf_der"
+    tamano: Literal["chico", "medio", "grande"] = "medio"
+    forma: Literal["cuadrada", "redonda"] = "cuadrada"
+
+
+class Portada(BaseModel):
+    """Como se arma la primera pagina. Las fotos son ids del proyecto (`foto-N`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fotos: list[str] | None = Field(default=None, max_length=4)  # None = las del proyecto
+    fondo: Fondo | None = None
+    fuente_titulo: Literal["igual", "serif", "sans", "manuscrita", "redondeada", "condensada"] = "igual"
+    decoraciones: list[Decoracion] = Field(default_factory=list, max_length=4)
+
+    def usa(self) -> set[str]:
+        ids = set(self.fotos or ())
+        ids |= {self.fondo.foto} if self.fondo else set()
+        return ids | {d.foto for d in self.decoraciones}
+
+
 class Receta(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -87,6 +129,7 @@ class Receta(BaseModel):
     talles: Literal["todos"] | list[str] = "todos"
     resaltar: str | None = None
     estilo: Estilo = Field(default_factory=Estilo)
+    portada: Portada = Field(default_factory=Portada)
     titulo: str | None = Field(default=None, max_length=120)
     disenadora: str = Field(default="", max_length=80)
     # Reescrituras de texto (engine/prosa.py): idioma -> clave del original -> texto.
@@ -189,7 +232,10 @@ def contraste_sobre_blanco(hex_color: str) -> float:
 
 
 def validar_receta(
-    receta: Receta, patterns: list[Pattern], document: PatternDocument | None = None
+    receta: Receta,
+    patterns: list[Pattern],
+    document: PatternDocument | None = None,
+    fotos: tuple[str, ...] = (),
 ) -> list[str]:
     """Problemas de la receta (vacio = valida). Mensajes para el agente."""
     problems: list[str] = []
@@ -209,6 +255,9 @@ def validar_receta(
             problems.append("acento: debe ser #rrggbb")
         elif contraste_sobre_blanco(accent) < MIN_CONTRAST:
             problems.append("acento: contraste insuficiente sobre blanco (mínimo 4,5)")
+    bad_ids = sorted(i for i in receta.portada.usa() if not _FOTO.match(i) or i not in fotos)
+    if bad_ids:
+        problems.append(f"portada: fotos que no existen {bad_ids}; hay {list(fotos)}")
     if receta.titulo is not None and (not receta.titulo.strip() or re.search(r"\d", receta.titulo)):
         problems.append("titulo: no puede estar vacío ni llevar números (los números salen del patrón)")
     if document is not None:
@@ -255,11 +304,12 @@ def componer(
     *,
     lang: str | None = None,
     today: date | None = None,
+    fotos: tuple[str, ...] = (),
 ) -> PatternDocument:
     """Documento final: patrones verificados + receta. Lanza ValueError si la
     receta es invalida (el llamador decide como mostrarlo)."""
     first = build_document(patterns, lang=lang, today=today)
-    problems = validar_receta(receta, patterns, first)
+    problems = validar_receta(receta, patterns, first, fotos)
     if problems:
         raise ValueError("; ".join(problems))
     chosen = (

@@ -76,6 +76,13 @@ class Database:
                     creado TEXT NOT NULL,
                     PRIMARY KEY (proyecto_id, n)
                 );
+                CREATE TABLE IF NOT EXISTS fotos (
+                    proyecto_id TEXT NOT NULL,
+                    id TEXT NOT NULL,
+                    mime TEXT NOT NULL,
+                    data BLOB NOT NULL,
+                    PRIMARY KEY (proyecto_id, id)
+                );
                 CREATE TABLE IF NOT EXISTS pedidos (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     proyecto_id TEXT NOT NULL,
@@ -164,6 +171,7 @@ class Database:
 
 
 MAX_VERSIONS = 50
+MAX_PROJECT_PHOTOS = 8
 
 
 @dataclass(frozen=True)
@@ -302,6 +310,40 @@ class ProjectStore(Database):
                 "INSERT INTO pedidos (proyecto_id, tipo, descripcion, creado) VALUES (?, ?, ?, ?)",
                 (project_id, kind, description, _now()),
             )
+
+    def add_photo(self, project_id: str, data: bytes, mime: str) -> str:
+        """Guarda una foto (ya limpia de EXIF) y devuelve su id `foto-N`."""
+        with self._connect() as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM fotos WHERE proyecto_id = ?", (project_id,)
+            ).fetchone()[0]
+            if count >= MAX_PROJECT_PHOTOS:
+                raise ValueError(f"hasta {MAX_PROJECT_PHOTOS} fotos por proyecto")
+            top = connection.execute(
+                "SELECT MAX(CAST(SUBSTR(id, 6) AS INTEGER)) FROM fotos WHERE proyecto_id = ?",
+                (project_id,),
+            ).fetchone()[0]
+            photo_id = f"foto-{(top or 0) + 1}"
+            connection.execute(
+                "INSERT INTO fotos (proyecto_id, id, mime, data) VALUES (?, ?, ?, ?)",
+                (project_id, photo_id, mime, data),
+            )
+        return photo_id
+
+    def photo_ids(self, project_id: str) -> tuple[str, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id FROM fotos WHERE proyecto_id = ? ORDER BY CAST(SUBSTR(id, 6) AS INTEGER)",
+                (project_id,),
+            ).fetchall()
+        return tuple(r[0] for r in rows)
+
+    def photo(self, project_id: str, photo_id: str) -> tuple[bytes, str] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT data, mime FROM fotos WHERE proyecto_id = ? AND id = ?", (project_id, photo_id)
+            ).fetchone()
+        return None if row is None else (bytes(row[0]), str(row[1]))
 
     def requests(self, limit: int = 200) -> list[dict[str, Any]]:
         with self._connect() as connection:

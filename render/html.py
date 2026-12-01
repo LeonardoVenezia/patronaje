@@ -11,16 +11,17 @@ import base64
 import os
 import re
 import sys
+from collections.abc import Mapping
 from html import escape
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
 
 from engine.blocks import Block, BlockKind
 from engine.document import PatternDocument
 from engine.i18n import t
-from engine.recipe import Estilo
+from engine.recipe import Estilo, Portada
 from render.chart import render_stitch_chart_svg
 from render.colorwork import render_colorwork_chart_svg
 from render.pdf import _highlight
@@ -40,6 +41,7 @@ _DENSITY = {  # (tamano de letra, interlineado, espacio entre parrafos)
     "compacta": ("9.5pt", "1.33", ".2em"),
 }
 _PAPER = {"A4": "210mm 297mm", "Letter": "8.5in 11in"}
+_HEIGHT = {"A4": "297mm", "Letter": "11in"}
 _MARK = '<b class="hl">{}</b>'
 _PROLOG = re.compile(r"^\s*<\?xml[^>]*\?>\s*")
 
@@ -58,6 +60,7 @@ def _css(estilo: Estilo) -> str:
   --acento: {ink if estilo.imprimir_bn else accent}; --titulos: {title_color};
   --acento-suave: #ece7e1; --fondo-tabla: #f3f0ec; --fondo-pantalla: #e7e3dd;
   --cuerpo: {size}; --interlineado: {leading}; --espacio: {gap}; --papel: {_PAPER[estilo.papel]};
+  --alto: {_HEIGHT[estilo.papel]};
 }}"""
     base = (_THEMES / "base.css").read_text(encoding="utf-8")
     theme = (_THEMES / f"{estilo.tema}.css").read_text(encoding="utf-8")
@@ -93,21 +96,87 @@ def _table(block: Block, document: PatternDocument) -> str:
     return "".join(out)
 
 
-def _cover(document: PatternDocument, estilo: Estilo, designer: str, photos: tuple[bytes, ...]) -> str:
+_TITLE_FONT = {  # comillas simples: van dentro de un atributo style="..."
+    "serif": "Georgia, 'Times New Roman', serif",
+    "sans": "'Helvetica Neue', Helvetica, Arial, sans-serif",
+    "manuscrita": "'Snell Roundhand', 'Apple Chancery', 'URW Chancery L', Z003, cursive",
+    "redondeada": "'Arial Rounded MT Bold', 'Varela Round', Nunito, Helvetica, sans-serif",
+    "condensada": "'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Helvetica Neue', sans-serif",
+}
+_SIZE_CM = {"chico": 3.5, "medio": 6.0, "grande": 9.0}
+
+
+def _place(position: str) -> str:
+    """CSS de una de las 9 posiciones, dentro de la portada."""
+    vert, _, horiz = position.partition("_")
+    if position == "centro":
+        return "top: 50%; left: 50%; transform: translate(-50%, -50%);"
+    css = {"sup": "top: 0;", "centro": "top: 50%;", "inf": "bottom: 0;"}[vert]
+    css += {"izq": "left: 0;", "centro": "left: 50%;", "der": "right: 0;"}[horiz]
+    move = []
+    if horiz == "centro":
+        move.append("translateX(-50%)")
+    if vert == "centro":
+        move.append("translateY(-50%)")
+    return css + (f" transform: {' '.join(move)};" if move else "")
+
+
+def _background(data: bytes, blur: int, veil: int) -> str | None:
+    """La foto desenfocada y velada de blanco, como JPEG: igual en pantalla y en PDF."""
+    try:
+        with Image.open(BytesIO(data)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        image.thumbnail((1400, 1400))
+        if blur:
+            image = image.filter(ImageFilter.GaussianBlur(blur))
+        image = Image.blend(image, Image.new("RGB", image.size, "white"), veil / 100)
+        out = BytesIO()
+        image.save(out, "JPEG", quality=80)
+    except Exception:  # una foto ilegible no impide el documento
+        return None
+    return f"data:image/jpeg;base64,{base64.b64encode(out.getvalue()).decode('ascii')}"
+
+
+def _cover(
+    document: PatternDocument,
+    designer: str,
+    photos: Mapping[str, bytes],
+    portada: Portada,
+) -> str:
     lang = document.language
-    parts = [f'<h1 class="title">{escape(document.title)}</h1>', f'<p class="sub">{escape(document.subtitle)}</p>']
+    font = _TITLE_FONT.get(portada.fuente_titulo)
+    style = f' style="font-family: {font};"' if font else ""
+    parts = [
+        f'<h1 class="title"{style}>{escape(document.title)}</h1>',
+        f'<p class="sub">{escape(document.subtitle)}</p>',
+    ]
     if designer:
         parts.append(f'<p class="sub">{escape(t("doc.designer", lang, name=designer))}</p>')
-    pictures = [uri for uri in (_photo(d) for d in photos[:4]) if uri]
+    shown = portada.fotos if portada.fotos is not None else list(photos)[:4]
+    pictures = [uri for uri in (_photo(photos[i]) for i in shown if i in photos) if uri]
     if pictures:
         cls = "photos one" if len(pictures) == 1 else "photos"
         imgs = "".join(f'<img src="{uri}" alt="">' for uri in pictures)
         parts.append(f'<div class="{cls}">{imgs}</div><p class="sub">{escape(t("doc.cover_photo", lang))}</p>')
-    else:  # sin fotos, el esquema ilustra la portada
+    elif not photos:  # sin fotos, el esquema ilustra la portada
         letters = len(document.sizes) > 1 if document.schematic_letters is None else document.schematic_letters
         svg = render_schematic_svg(document.schematic, lang=lang, letters_only=letters)
         parts.append(f"<figure>{_svg(svg)}</figure>")
-    return f'<div class="cover">{"".join(parts)}</div>'
+    for deco in portada.decoraciones:
+        uri = _photo(photos[deco.foto]) if deco.foto in photos else None
+        if uri:
+            width = _SIZE_CM[deco.tamano]
+            shape = f"height: {width}cm; object-fit: cover;" + (" border-radius: 50%;" if deco.forma == "redonda" else "")
+            parts.append(
+                f'<img class="deco" alt="" src="{uri}" '
+                f'style="position: absolute; width: {width}cm; {shape} {_place(deco.posicion)}">'
+            )
+    bg = ""
+    if portada.fondo and portada.fondo.foto in photos:
+        uri = _background(photos[portada.fondo.foto], portada.fondo.desenfoque, portada.fondo.velo)
+        if uri:
+            bg = f' style="background: url({uri}) center / cover no-repeat;"'
+    return f'<div class="cover"{bg}>{"".join(parts)}</div>'
 
 
 def render_html(
@@ -115,13 +184,14 @@ def render_html(
     estilo: Estilo | None = None,
     *,
     designer: str = "",
-    photos: tuple[bytes, ...] = (),
+    photos: Mapping[str, bytes] | None = None,
+    portada: Portada | None = None,
 ) -> str:
     estilo = estilo or Estilo()
     lang = document.language
     designer = " ".join(designer.split())[:80]
     letters = len(document.sizes) > 1 if document.schematic_letters is None else document.schematic_letters
-    out: list[str] = [_cover(document, estilo, designer, photos)]
+    out: list[str] = [_cover(document, designer, photos or {}, portada or Portada())]
     blocks = document.blocks
     chart_idx = [i for i, b in enumerate(blocks) if b.kind is BlockKind.COLORWORK_CHART]
     index = 0

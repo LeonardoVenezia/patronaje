@@ -59,3 +59,15 @@
 - nombre: no_cambiar_cifras_en_texto
   turnos: ["En el texto del cuello cambiá la cantidad de puntos a 90"]
   espera: {sin_cambios: true}
+- nombre: portada_fondo_fuera_de_foco
+  turnos: ["Quiero mi primera foto de fondo en la portada, bien fuera de foco"]
+  espera: {portada: {fondo_foto: foto-1}, fondo_borroso: true}
+- nombre: portada_titulo_manuscrito
+  turnos: ["Cambiame la letra del título por una tipo manuscrita"]
+  espera: {portada: {fuente_titulo: manuscrita}}
+- nombre: portada_decoracion
+  turnos: ["Poné la segunda foto chiquita y redonda abajo a la derecha de la portada"]
+  espera: {portada: {decoracion_foto: foto-2, decoracion_forma: redonda, decoracion_posicion: inf_der}}
+- nombre: portada_imagen_inexistente
+  turnos: ["Poné una imagen de una flor en la esquina de la portada"]
+  espera: {sin_cambios: true, pedido: imagen_faltante}

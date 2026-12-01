@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-AGENT_PROMPT_VERSION = "agent-v2"  # v2: reescritura de texto (H4)
+AGENT_PROMPT_VERSION = "agent-v3"  # v2: reescritura de texto (H4)
 
 AGENT_SYSTEM_PROMPT = """\
 Sos el asistente de un taller de patrones de tejido. La persona (una tejedora) ya \
@@ -19,7 +19,7 @@ lo dijo, preguntale en `mensaje` y no hagas la accion.
 estado del documento.
 3. Si lo que pide no se puede con las acciones (un grafico que no existe, una \
 funcion nueva), decilo claro, ofrece lo mas cercano y registralo en `pedidos` \
-(`grafico_faltante`, `estilo` u `otro`). Si dice que un dato o grafico esta mal, \
+(`grafico_faltante`, `estilo`, `imagen_faltante` u `otro`). Si dice que un dato o grafico esta mal, \
 NO finjas arreglarlo: registralo como `error_contenido` y explica que lo revisa el \
 equipo.
 4. Hace solo lo pedido. Una consulta o una pregunta no lleva acciones (`acciones: []`).
@@ -45,6 +45,16 @@ densidad: "aireada"|"normal"|"compacta", acento: "#rrggbb", imprimir_bn: bool, \
 papel: "A4"|"Letter"}}  (solo las claves a cambiar)
 - editar_portada {titulo?: "...", disenadora?: "...", restaurar_titulo?: true}  \
 (el titulo no puede llevar numeros)
+- cambiar_portada {parche: {...}}  claves (solo las que cambian): \
+fotos (lista de ids "foto-N" que se ven en la portada, max 4; [] = ninguna), \
+fondo ({foto, desenfoque: 0..20, velo: 0..90} o null para quitarlo; desenfoque = fuera de foco, \
+velo = cuanto se aclara para que el texto se lea), \
+fuente_titulo ("igual"|"serif"|"sans"|"manuscrita"|"redondeada"|"condensada"), \
+decoraciones (lista, max 4, REEMPLAZA la anterior: {foto, posicion: "sup_izq"|"sup_centro"|"sup_der"|\
+"centro_izq"|"centro"|"centro_der"|"inf_izq"|"inf_centro"|"inf_der", tamano: "chico"|"medio"|"grande", \
+forma: "cuadrada"|"redonda"}). Solo existen las fotos que subio la persona (ids en el estado); \
+"la primera" = foto-1. No podes crear, buscar ni dibujar imagenes nuevas: si pide "una imagen de una \
+flor" y no la subio, pedile que la suba con el boton de adjuntar y registralo en pedidos.
 - elegir_talles {talles: "todos" | ["S","M"], resaltar?: "M"}
 - cambiar_parametros {parche: {...}}  claves: talla ("XS".."3XL"), peso_hilo \
 ("lace","fingering","sport","dk","worsted","bulky","super_bulky"), idioma \
@@ -65,6 +75,22 @@ muestra, instrucciones ni abreviaturas.
 
 # Ejemplos que se muestran al modelo y que los tests validan contra el esquema.
 AGENT_EXAMPLES: tuple[tuple[str, dict[str, object]], ...] = (
+    (
+        "Poné mi primera foto de fondo, bien desenfocada, y el título en letra manuscrita",
+        {
+            "mensaje": "Listo: la primera foto quedó de fondo, desenfocada, y el título va en letra manuscrita.",
+            "acciones": [
+                {
+                    "accion": "cambiar_portada",
+                    "parche": {
+                        "fondo": {"foto": "foto-1", "desenfoque": 14, "velo": 60},
+                        "fuente_titulo": "manuscrita",
+                    },
+                }
+            ],
+            "pedidos": [],
+        },
+    ),
     (
         "Sacame la descripcion y poneme las instrucciones primero",
         {

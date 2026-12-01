@@ -304,6 +304,7 @@ export type Proyecto = {
   spec: GarmentSpec;
   params: PatternParams;
   receta: { talles: string | string[]; estilo: { papel: "A4" | "Letter" } };
+  fotos: string[];
   respuesta?: { mensaje: string; acciones: unknown[]; modo: string };
 };
 
@@ -321,8 +322,16 @@ const post = (path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-export const crearProyecto = (spec: GarmentSpec) =>
-  post("/proyectos", { spec }).then((r) => json<Proyecto>(r));
+export const crearProyecto = (spec: GarmentSpec, image_ids: string[]) =>
+  post("/proyectos", { spec, image_ids }).then((r) => json<Proyecto>(r));
+export const subirFotos = (id: string, files: File[]) => {
+  const form = new FormData();
+  for (const f of files) form.append("files", f);
+  return fetch(`${API_URL}/proyectos/${id}/fotos`, { method: "POST", body: form }).then((r) =>
+    json<Proyecto>(r),
+  );
+};
+export const fotoUrl = (id: string, foto: string) => `${API_URL}/proyectos/${id}/fotos/${foto}`;
 export const verProyecto = (id: string) =>
   fetch(`${API_URL}/proyectos/${id}`).then((r) => json<Proyecto>(r));
 export const mensajesProyecto = (id: string) =>

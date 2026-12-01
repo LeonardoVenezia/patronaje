@@ -54,7 +54,7 @@ class _SinRescritura(Exception):
 
 class Pedido(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["grafico_faltante", "error_contenido", "estilo", "otro"]
+    tipo: Literal["grafico_faltante", "error_contenido", "estilo", "imagen_faltante", "otro"]
     descripcion: str = Field(min_length=1, max_length=300)
 
 
@@ -98,6 +98,9 @@ def contexto(estado: Estado) -> str:
         f"Secciones en orden: {', '.join(present)}",
         f"Graficos: {', '.join(charts) if charts else '(ninguno)'}"
         + (f"; ocultos: {', '.join(sorted(receta.graficos_ocultos))}" if receta.graficos_ocultos else ""),
+        "Fotos del proyecto (en el orden en que se subieron): "
+        + (", ".join(estado.fotos) or "(ninguna)")
+        + f"; portada: {receta.portada.model_dump_json(exclude_defaults=True)}",
         f"Esquema: {receta.esquema}; estilo: {receta.estilo.model_dump_json()}",
         f"Tono del texto: {receta.tono} (reescrito en: {', '.join(sorted(receta.prosa)) or 'ningun idioma'})",
         "Pasajes de texto reescribibles (id = nombre): "

@@ -941,3 +941,15 @@ otros talles usan el texto estandar. Evaluacion real: 19/19 casos.
   No se hacen cuentas ni proyectos entre dispositivos por ahora; la persistencia migrará a
   PostgreSQL en el futuro, mientras tanto SQLite detrás de `ProjectStore`.
 - **Motivo:** decisión del dueño; no requiere cambios de código hoy.
+
+## D050 — Fotos del proyecto y portada editable
+
+- **Decisión:** las fotos subidas se copian al proyecto (tabla `fotos`, sin EXIF, ids `foto-N`);
+  la portada es parte de la receta (`Receta.portada`, esquema cerrado) y se edita con la acción
+  `cambiar_portada`. Por defecto la portada muestra las fotos y el esquema solo si no hay ninguna.
+  El desenfoque y el velo se aplican con Pillow, no con CSS (WeasyPrint no soporta `filter` de
+  forma fiable). Las fuentes del título son una lista cerrada de pilas del sistema.
+- **Alternativas:** referenciar `image_ids` temporales (vencen y llevan EXIF); CSS `filter: blur`;
+  permitir subir fuentes o URLs de imágenes (superficie de ataque y copyright).
+- **Motivo:** el agente solo puede combinar lo que la persona subió; mantiene "la IA no dibuja"
+  y hace el PDF idéntico a la vista previa.

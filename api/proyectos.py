@@ -11,10 +11,11 @@ import hmac
 import json
 import os
 import zipfile
+from dataclasses import replace
 from io import BytesIO
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -22,7 +23,14 @@ from ai.agent import turno
 from ai.config import AIConfig
 from ai.errors import AIConfigError
 from api.ratelimit import limiter_from_env
-from api.storage import VersionConflict, VersionRecord, projects_from_env
+from api.storage import (
+    MAX_PROJECT_PHOTOS,
+    VersionConflict,
+    VersionRecord,
+    database_from_env,
+    projects_from_env,
+)
+from engine.document import PatternDocument
 from engine.proyecto import (
     Estado,
     ProyectoError,
@@ -37,6 +45,7 @@ from engine.proyecto import (
 from engine.recipe import Receta
 from engine.spec import GarmentSpec, Language, PatternParams
 from render.html import render_html, render_pdf
+from vision.preprocess import ImageValidationError, prepare_image
 
 router = APIRouter(prefix="/proyectos", tags=["proyectos"])
 pedidos_router = APIRouter(tags=["proyectos"])
@@ -53,12 +62,14 @@ def pedidos(x_admin_token: Annotated[str, Header()] = "") -> list[dict[str, Any]
 
 limiter = limiter_from_env()
 # El HTML del documento no necesita scripts ni recursos externos.
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 _ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").replace(",", " ")
 _CSP = f"default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox; frame-ancestors {_ORIGINS}"
 
 
 class NuevoProyecto(BaseModel):
     spec: GarmentSpec
+    image_ids: list[str] = Field(default_factory=list, max_length=MAX_PROJECT_PHOTOS)  # de /analyze
     params: PatternParams = Field(default_factory=PatternParams)
     receta: Receta = Field(default_factory=Receta)
 
@@ -84,7 +95,8 @@ def _load(project_id: str) -> tuple[VersionRecord, Estado]:
     record = projects_from_env().get_version(project_id)
     if record is None:
         raise HTTPException(status_code=404, detail="proyecto no encontrado")
-    return record, estado_desde_json(record.spec, record.params, record.receta)
+    estado = estado_desde_json(record.spec, record.params, record.receta)
+    return record, replace(estado, fotos=projects_from_env().photo_ids(project_id))
 
 
 def _ligera(acciones: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -117,6 +129,7 @@ def _view(project_id: str, record: VersionRecord, estado: Estado) -> dict[str, A
             **estado.receta.model_dump(mode="json"),
             "prosa": {lang: len(texts) for lang, texts in estado.receta.prosa.items()},
         },
+        "fotos": list(estado.fotos),
         "titulo": summary.titulo,
         "talles": summary.talles,
         "secciones": [s.value for s in summary.secciones],
@@ -134,9 +147,46 @@ def crear(request: Request, payload: NuevoProyecto) -> dict[str, Any]:
         raise _invalid(exc) from exc
     store = projects_from_env()
     project_id = store.create_project(estado_a_json(estado))
-    record = store.get_version(project_id)
-    assert record is not None
+    for image_id in payload.image_ids:
+        found = database_from_env().get_image(image_id)
+        if found is None:
+            raise HTTPException(status_code=422, detail="una de las fotos venció: subila de nuevo")
+        _guardar_foto(project_id, found[0])
+    record, estado = _load(project_id)
     return _view(project_id, record, estado)
+
+
+def _guardar_foto(project_id: str, raw: bytes) -> str:
+    """Limpia la foto (EXIF fuera, orientada, tamano acotado) y la guarda en el proyecto."""
+    try:
+        clean = prepare_image(raw)
+        return projects_from_env().add_photo(project_id, clean.main, clean.mime_type)
+    except ImageValidationError as exc:
+        raise HTTPException(status_code=422, detail=f"foto: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/{project_id}/fotos")
+async def subir_fotos(request: Request, project_id: str, files: list[UploadFile]) -> dict[str, Any]:
+    """Suma fotos al proyecto (para la portada o para decorarla)."""
+    _check_rate(request)
+    _load(project_id)
+    for upload in files[:MAX_PROJECT_PHOTOS]:
+        data = await upload.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="la foto supera el máximo permitido")
+        _guardar_foto(project_id, data)
+    record, estado = _load(project_id)
+    return _view(project_id, record, estado)
+
+
+@router.get("/{project_id}/fotos/{photo_id}")
+def foto(project_id: str, photo_id: str) -> Response:
+    found = projects_from_env().photo(project_id, photo_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="foto no encontrada")
+    return Response(found[0], media_type=found[1], headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/{project_id}")
@@ -196,13 +246,21 @@ def vista(project_id: str, lang: Language | None = None) -> HTMLResponse:
         doc = documento(estado, lang)
     except ProyectoError as exc:
         raise _invalid(exc) from exc
-    html = render_html(doc, estado.receta.estilo, designer=estado.receta.disenadora)
+    html = _html(project_id, estado, doc)
     return HTMLResponse(html, headers={"Content-Security-Policy": _CSP, "Cache-Control": "no-store"})
 
 
-def _pdf(estado: Estado, lang: str | None) -> bytes:
-    doc = documento(estado, lang)
-    return render_pdf(render_html(doc, estado.receta.estilo, designer=estado.receta.disenadora))
+def _html(project_id: str, estado: Estado, doc: PatternDocument) -> str:
+    store = projects_from_env()
+    photos = {i: found[0] for i in estado.fotos if (found := store.photo(project_id, i))}
+    receta = estado.receta
+    return render_html(
+        doc, receta.estilo, designer=receta.disenadora, photos=photos, portada=receta.portada
+    )
+
+
+def _pdf(project_id: str, estado: Estado, lang: str | None) -> bytes:
+    return render_pdf(_html(project_id, estado, documento(estado, lang)))
 
 
 @router.get("/{project_id}/pdf")
@@ -225,7 +283,7 @@ def descargar(
         chosen: Any = "todos" if talles == "todos" else [s.strip() for s in talles.split(",") if s.strip()]
         keep = receta.resaltar if chosen == "todos" or receta.resaltar in chosen else None
         receta = receta.model_copy(update={"talles": chosen, "resaltar": keep})
-    estado = Estado(estado.spec, estado.params, receta)
+    estado = replace(estado, receta=receta)
     try:
         if modo == "por_talle":
             sizes = [p.meta.size for p in patrones(estado.spec, estado.params, lang)]
@@ -239,11 +297,11 @@ def descargar(
                     one = receta.model_copy(update={"talles": [size], "resaltar": size})
                     archive.writestr(
                         f"patron-{project_id[:8]}-{size}.pdf",
-                        _pdf(Estado(estado.spec, estado.params, one), lang),
+                        _pdf(project_id, replace(estado, receta=one), lang),
                     )
             content, media, name = buffer.getvalue(), "application/zip", f"patron-{project_id[:8]}.zip"
         else:
-            content, media, name = _pdf(estado, lang), "application/pdf", f"patron-{project_id[:8]}.pdf"
+            content, media, name = _pdf(project_id, estado, lang), "application/pdf", f"patron-{project_id[:8]}.pdf"
     except ProyectoError as exc:
         raise _invalid(exc) from exc
     except OSError as exc:  # WeasyPrint sin pango

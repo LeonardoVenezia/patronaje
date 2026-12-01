@@ -18,7 +18,7 @@ figure svg, figure img { max-width: 100%; height: auto; }
 .grid2 svg { width: 100%; height: auto; }
 .grid2 p { font-size: .9em; color: var(--suave); }
 .pagebreak { break-after: page; height: 0; }
-.cover { text-align: center; break-after: page; padding-top: 1.5cm; }
+.cover { text-align: center; break-after: page; padding-top: 1.5cm; position: relative; box-sizing: border-box; min-height: calc(var(--alto) - 42mm); }
 .cover h1.title { font-size: 2.6em; color: var(--tinta); margin: 0 0 .15em; border: 0; }
 .cover .sub { font-size: 1.25em; color: var(--suave); margin: 0 0 .3em; }
 .cover figure { margin-top: 1cm; }

@@ -1,7 +1,8 @@
 FROM python:3.12-slim
 
-# WeasyPrint (PDF del taller) necesita pango.
-RUN apt-get update && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 && rm -rf /var/lib/apt/lists/*
+# WeasyPrint (PDF del taller) necesita pango y fuentes (el titulo de la portada puede
+# pedir tipografia manuscrita/condensada; sin fuentes instaladas caen a la sans por defecto).
+RUN apt-get update && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation fonts-urw-base35 && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

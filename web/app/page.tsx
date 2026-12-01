@@ -7,9 +7,11 @@ import {
   crearProyecto,
   deshacerProyecto,
   enviarMensaje,
+  fotoUrl,
   mensajesProyecto,
   pdfUrl,
   rehacerProyecto,
+  subirFotos,
   verProyecto,
   vistaUrl,
   type GarmentSpec,
@@ -28,9 +30,9 @@ function primerMensaje(spec: GarmentSpec): string {
     : "";
   return (
     `Esto es lo que vi: ${visto}.${dudas}\n\n` +
-    "Armé el patrón con el talle M, hilo DK y la muestra de referencia. " +
+    "Armé el patrón con el talle M, hilo DK y la muestra de referencia, y puse tus fotos en la portada. " +
     "Revisá la vista previa y decime qué cambiar: tu talle, el hilo, el estilo, " +
-    "qué secciones mostrar, cómo explicar el texto…"
+    "qué secciones mostrar, cómo explicar el texto, la portada (fondo desenfocado, tipografía del título, fotos)…"
   );
 }
 
@@ -82,7 +84,7 @@ export default function Taller() {
     files?.length &&
     run(async () => {
       const analysis = await analyzeImage(Array.from(files));
-      const p = await crearProyecto(analysis.spec);
+      const p = await crearProyecto(analysis.spec, analysis.image_ids ?? [analysis.image_id]);
       try {
         localStorage.setItem(KEY, p.id);
       } catch {}
@@ -101,6 +103,19 @@ export default function Taller() {
       setMensajes((m) => [...m, { rol: "asistente", texto: p.respuesta?.mensaje ?? "" }]);
     });
   };
+
+  const adjuntar = (files: FileList | null) =>
+    proyecto &&
+    files?.length &&
+    run(async () => {
+      const p = await subirFotos(proyecto.id, Array.from(files));
+      const nuevas = p.fotos.filter((f) => !proyecto.fotos.includes(f));
+      setProyecto(p);
+      setMensajes((m) => [
+        ...m,
+        { rol: "asistente", texto: `Sumé ${nuevas.join(", ")}. Decime dónde la querés.` },
+      ]);
+    });
 
   const mover = (f: typeof deshacerProyecto) =>
     proyecto && run(async () => setProyecto(await f(proyecto.id)));
@@ -177,6 +192,29 @@ export default function Taller() {
             {busy && <p className="text-sage">Trabajando…</p>}
             {error && <p role="alert" className="text-clay">{error}</p>}
             <div ref={fin} />
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto border-t border-sage/30 p-2">
+            {proyecto.fotos.map((f) => (
+              <figure key={f} className="shrink-0 text-center text-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fotoUrl(proyecto.id, f)} alt={f} className="h-12 w-12 rounded object-cover" />
+                {f}
+              </figure>
+            ))}
+            <label className="shrink-0 cursor-pointer rounded-lg border border-sage px-3 py-2 text-sm">
+              Adjuntar foto
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                disabled={busy || proyecto.fotos.length >= 8}
+                onChange={(e) => {
+                  adjuntar(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </div>
           <form
             className="flex gap-2 border-t border-sage/30 p-2"

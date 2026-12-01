@@ -194,6 +194,16 @@ cada pedido.
   `cambiar_estilo`, `editar_portada`, `elegir_talles`, `cambiar_parametros`,
   `cambiar_prenda` (esquemas en `engine/proyecto.py`; ninguna acepta números
   de un patrón).
+- `POST /proyectos` acepta `image_ids` (los de `/analyze`): las fotos se copian al
+  proyecto sin EXIF (`foto-1`, `foto-2`…, hasta 8). `POST /proyectos/{id}/fotos`
+  suma más (campo `files`); `GET /proyectos/{id}/fotos/{foto}` las devuelve.
+- Portada (`cambiar_portada`): `fotos` (las que se ven, por defecto todas hasta 4),
+  `fondo` (`{foto, desenfoque 0–20, velo 0–90}`; se desenfoca con Pillow, igual en
+  pantalla y en PDF), `fuente_titulo` (`igual|serif|sans|manuscrita|redondeada|
+  condensada`) y `decoraciones` (hasta 4: `{foto, posicion` en 9 lugares`, tamano,
+  forma}`). Solo se usan fotos que subió la persona; el agente no crea imágenes.
+  Las tipografías manuscrita/condensada dependen de las fuentes del sistema (el
+  Dockerfile instala `fonts-urw-base35` y `fonts-liberation`; la redondeada cae a sans).
 - `POST /proyectos/{id}/deshacer` y `/rehacer`.
 - `GET /proyectos/{id}/vista?lang=` — HTML de la vista previa (el mismo que se
   imprime).

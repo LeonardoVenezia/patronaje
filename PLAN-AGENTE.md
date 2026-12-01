@@ -434,6 +434,7 @@ descartado con motivo).
 | Costo de reescribir "todas" las instrucciones (~50 000 tokens con deepseek flash) | Aceptable por ahora; el caché del cliente evita repetir | Medir con uso real |
 | Regla 4 del prompt ("hacé solo lo pedido"): pedidos vagos se interpretan | Se ve en la lista de acciones y se deshace | Si molesta en el uso real |
 | Streaming del turno del agente | Medir primero si un turno tarda más de ~5 s | Después de H5 |
+| Fondo de portada a sangre (hoja entera), que el agente "vea" las fotos, fuente redondeada embebida | La portada actual cumple; requiere `@page :first` sin márgenes / modelo con visión / empaquetar fuentes | Según uso real |
 | Cuentas de usuaria / proyectos entre dispositivos; migrar `ProjectStore` de SQLite a PostgreSQL | Decidido por Leo: no ahora, PostgreSQL más adelante. `ProjectStore` es la única puerta de acceso, así que el cambio queda acotado | Sin fecha |
 | Chips de sugerencias, tipografía redondeada, adjuntar fotos en medio del chat, textos del taller en otros idiomas | No hacían falta para validar el flujo | Según uso real |
 
@@ -517,6 +518,15 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 - Sin adjuntar fotos en medio del chat y sin chips de sugerencias: quedan para H6 / uso real.
 - `uvicorn` necesita `--env-file .env` para usar la IA real (sin eso responde el intérprete básico).
 - No probado: vista en móvil real ni lector de pantalla; descarga clic en el navegador (solo `curl`: ZIP 200).
+
+### Ajustes posteriores a H6: portada con fotos (2026-12-01, D050)
+- Feedback de Leo tras enviar un PDF a Marcela: la portada mostraba el esquema en vez de las fotos
+  y el agente no podía trabajar con ellas. Ahora las fotos son del proyecto (tabla `fotos`, sin EXIF)
+  y `Receta.portada` (fotos, fondo desenfocado, fuente del título, decoraciones) se edita con
+  `cambiar_portada`. Eval del agente: 23/23 con deepseek-v4.1-flash-fast (4 casos nuevos).
+- Límites: el fondo cubre el área de contenido (respeta márgenes), no la hoja entera; el agente no
+  ve las fotos (las nombra la persona: "la primera"); fuentes manuscrita/redondeada dependen del
+  sistema. Probado: PDF/imagen de la portada en esta máquina; no probado: la subida desde la web.
 
 ### Ajustes de H4
 

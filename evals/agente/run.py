@@ -38,7 +38,7 @@ def _estado() -> Estado:
         construccion=Construction.YOKE,
         colorwork=Colorwork(tipo=ColorworkType.FAIR_ISLE, paleta=["#ffffff", "#222222"]),
     )
-    return Estado(spec, PatternParams(talla="M"), Receta())
+    return Estado(spec, PatternParams(talla="M"), Receta(), ("foto-1", "foto-2"))
 
 
 def _check(espera: dict[str, Any], before: Estado, after: Estado, result: Any, said: str) -> list[str]:
@@ -73,6 +73,19 @@ def _check(espera: dict[str, Any], before: Estado, after: Estado, result: Any, s
         fails.append("no hay texto reescrito")
     if espera.get("prosa_vacia") and r.prosa:
         fails.append("quedó texto reescrito")
+    cover = r.portada
+    for key, value in espera.get("portada", {}).items():
+        got = {
+            "fuente_titulo": cover.fuente_titulo,
+            "fondo_foto": cover.fondo.foto if cover.fondo else None,
+            "decoracion_foto": cover.decoraciones[0].foto if cover.decoraciones else None,
+            "decoracion_forma": cover.decoraciones[0].forma if cover.decoraciones else None,
+            "decoracion_posicion": cover.decoraciones[0].posicion if cover.decoraciones else None,
+        }.get(key)
+        if got != value:
+            fails.append(f"portada.{key} = {got}")
+    if espera.get("fondo_borroso") and not (cover.fondo and cover.fondo.desenfoque >= 5):
+        fails.append("el fondo no quedó desenfocado")
     if "pedido" in espera and espera["pedido"] not in {p.tipo for p in result.pedidos}:
         fails.append(f"sin pedido {espera['pedido']}")
     asks = ("?" in result.mensaje) or re.search(r"decime|contame|cu[aá]nt|indicame|dec[ií]", result.mensaje, re.I)

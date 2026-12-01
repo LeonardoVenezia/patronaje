@@ -41,6 +41,7 @@ class Estado:
     spec: GarmentSpec
     params: PatternParams
     receta: Receta
+    fotos: tuple[str, ...] = ()  # ids de las fotos del proyecto (viven en el almacen, no en la receta)
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +85,11 @@ class EditarPortada(_Accion):
     titulo: str | None = None
     disenadora: str | None = None
     restaurar_titulo: bool = False
+
+
+class CambiarPortada(_Accion):
+    accion: Literal["cambiar_portada"]
+    parche: dict[str, Any]  # claves de `Portada`: fotos, fondo, fuente_titulo, decoraciones
 
 
 class ElegirTalles(_Accion):
@@ -131,6 +137,7 @@ Accion = Annotated[
     | CambiarEsquema
     | CambiarEstilo
     | EditarPortada
+    | CambiarPortada
     | ElegirTalles
     | CambiarParametros
     | CambiarPrenda
@@ -192,6 +199,9 @@ def aplicar_accion(estado: Estado, accion: Accion) -> Estado:
             if accion.disenadora is not None:
                 update["disenadora"] = accion.disenadora
             return replace(estado, receta=_validar_receta(receta, update))
+        case CambiarPortada():
+            cover = _parchar(receta.portada, accion.parche, "portada")
+            return replace(estado, receta=_validar_receta(receta, {"portada": cover.model_dump()}))
         case ElegirTalles():
             chosen = accion.talles
             highlight = accion.resaltar
@@ -288,7 +298,7 @@ def documento(
 ) -> PatternDocument:
     found = patrones(estado.spec, estado.params, lang)
     try:
-        return componer(found, estado.receta, lang=lang, today=today)
+        return componer(found, estado.receta, lang=lang, today=today, fotos=estado.fotos)
     except ValueError as exc:
         raise ProyectoError(str(exc)) from exc
 
