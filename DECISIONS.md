@@ -934,3 +934,10 @@ otros talles usan el texto estandar. Evaluacion real: 19/19 casos.
   borrar también ReportLab y `/pattern*` (arrastra decenas de tests y no aporta al taller);
   `/pedidos` abierto (expone texto de usuarias).
 - **Motivo:** mínimo cambio que deja un solo camino de producto sin perder el anterior.
+
+## D049 — Talles por defecto y persistencia (Leo, 2026-12-01)
+
+- **Decisión:** el PDF sale con todos los talles por defecto (la usuaria elige en *Descargar*).
+  No se hacen cuentas ni proyectos entre dispositivos por ahora; la persistencia migrará a
+  PostgreSQL en el futuro, mientras tanto SQLite detrás de `ProjectStore`.
+- **Motivo:** decisión del dueño; no requiere cambios de código hoy.

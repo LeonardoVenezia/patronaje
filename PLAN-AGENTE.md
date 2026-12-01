@@ -403,10 +403,10 @@ de crochet, canesú continuo), streaming del agente, cuentas de usuaria.
 
 Preguntas para Leo (no bloquean H0–H3):
 
-1. ¿Por defecto, "todos los talles en un documento" o "solo mi talle"? (El plan asume
-   todos, como el estándar de mercado.)
-2. ¿Hace falta guardar proyectos entre sesiones/dispositivos (cuentas), o alcanza con un
-   link al proyecto?
+1. ~~¿Por defecto, todos los talles o solo mi talle?~~ **Resuelto (Leo, 2026-12-01):** todos
+   por defecto; la usuaria marca lo que necesita en *Descargar*. Ya es así (`Receta.talles="todos"`).
+2. ~~¿Cuentas / proyectos entre dispositivos?~~ **Resuelto (Leo, 2026-12-01):** no hace falta
+   ahora. En el futuro la persistencia pasará a PostgreSQL; hoy SQLite (`api/storage.py`).
 3. Temas: ¿hay alguna referencia visual de PDFs que les gusten (diseñadoras, editoriales)?
 
 ---
@@ -434,7 +434,7 @@ descartado con motivo).
 | Costo de reescribir "todas" las instrucciones (~50 000 tokens con deepseek flash) | Aceptable por ahora; el caché del cliente evita repetir | Medir con uso real |
 | Regla 4 del prompt ("hacé solo lo pedido"): pedidos vagos se interpretan | Se ve en la lista de acciones y se deshace | Si molesta en el uso real |
 | Streaming del turno del agente | Medir primero si un turno tarda más de ~5 s | Después de H5 |
-| Cuentas de usuaria / proyectos entre dispositivos | Pregunta abierta para Leo (sección 11) | Sin fecha |
+| Cuentas de usuaria / proyectos entre dispositivos; migrar `ProjectStore` de SQLite a PostgreSQL | Decidido por Leo: no ahora, PostgreSQL más adelante. `ProjectStore` es la única puerta de acceso, así que el cambio queda acotado | Sin fecha |
 | Chips de sugerencias, tipografía redondeada, adjuntar fotos en medio del chat, textos del taller en otros idiomas | No hacían falta para validar el flujo | Según uso real |
 
 ## 12. Bitácora
