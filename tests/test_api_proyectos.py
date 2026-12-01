@@ -94,6 +94,9 @@ def test_preview_is_the_html_of_the_document(client: TestClient) -> None:
     response = client.get(f"/proyectos/{pid}/vista")
     assert response.status_code == 200 and "Para Marcela" in response.text and "<svg" in response.text
     assert "sandbox" in response.headers["content-security-policy"]
+    # La web la incrusta en un iframe: permitido solo desde sus origenes.
+    assert "frame-ancestors http://localhost:3000" in response.headers["content-security-policy"]
+    assert "x-frame-options" not in response.headers
     english = client.get(f"/proyectos/{pid}/vista?lang=en").text
     assert 'lang="en"' in english
 

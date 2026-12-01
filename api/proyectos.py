@@ -8,6 +8,7 @@ regenera y se verifica en cada pedido: nunca se entrega uno sin simular.
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 from io import BytesIO
 from typing import Annotated, Any, Literal
@@ -39,7 +40,8 @@ from render.html import render_html, render_pdf
 router = APIRouter(prefix="/proyectos", tags=["proyectos"])
 limiter = limiter_from_env()
 # El HTML del documento no necesita scripts ni recursos externos.
-_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
+_ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").replace(",", " ")
+_CSP = f"default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox; frame-ancestors {_ORIGINS}"
 
 
 class NuevoProyecto(BaseModel):

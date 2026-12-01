@@ -449,7 +449,7 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 | H2 | **hecho 2026-12-01** | `engine/proyecto.py` (estado, 9 acciones cerradas, transacción, patrones verificados), `api/proyectos.py` y tablas `proyectos`/`versiones`; vista HTML, PDF por idioma y talles (uno o ZIP por talle), deshacer/rehacer. 5 idiomas × 6 familias probados. Detalle en "Ajustes de H2". |
 | H3 | **hecho 2026-12-01** | `ai/agent.py` (+ `agent_basic.py`, `prompts/agent_v1.py`), `POST/GET /proyectos/{id}/mensajes`, tablas `mensajes` y `pedidos`, `make eval-agente`. **Con deepseek-v4.1-flash-fast (Refuseless): 15/15 casos, todos al primer intento, ~27 000 tokens.** Ver "Ajustes de H3". |
 | H4 | **hecho 2026-12-01** | `engine/prosa.py`, `ai/prose.py`, acciones `reescribir_texto`/`aplicar_prosa`/`restaurar_texto`, campos `tono` y `prosa` de la receta. Con deepseek-v4.1-flash-fast: **19/19 casos** (4 nuevos de texto), reescritura del canesú con todas las cifras conservadas. Ver "Ajustes de H4". |
-| H5 | pendiente | |
+| H5 | **hecho 2026-12-01** | `web/app/taller/page.tsx` + funciones en `web/lib/api.ts`: fotos → `/analyze` → `POST /proyectos` → primer mensaje determinista; chat, vista previa en iframe (`src` al `/vista`), deshacer/rehacer, descarga (idioma, talles, formato, papel); pestañas Chat/Vista en móvil. Probado en el navegador con IA real (taller de punta a punta). Ver "Ajustes de H5". |
 | H6 | pendiente | |
 
 ### Ajustes de H1 (lo que cambió respecto de las secciones 3 y 4)
@@ -510,6 +510,14 @@ Estado por hito. Se actualiza al cerrar cada uno (fecha, commit, verificación).
 - **Límite conocido:** un pedido vago ("hacelo más lindo") el modelo lo interpreta y
   cambia el estilo; queda visible en la lista de acciones y se deshace con un clic.
   Si molesta, endurecer la regla 4 del prompt.
+
+### Ajustes de H5
+- Iframe con `src` directo (no `srcdoc`): el API manda `frame-ancestors` con `CORS_ORIGINS` y el middleware
+  deja de poner `X-Frame-Options: DENY` solo en esa respuesta. Sin esto la vista salía bloqueada.
+- Textos de la pantalla solo en español (la web vieja tiene i18n de 2000 líneas; no se reutiliza).
+- Sin adjuntar fotos en medio del chat y sin chips de sugerencias: quedan para H6 / uso real.
+- `uvicorn` necesita `--env-file .env` para usar la IA real (sin eso responde el intérprete básico).
+- No probado: vista en móvil real ni lector de pantalla; descarga clic en el navegador (solo `curl`: ZIP 200).
 
 ### Ajustes de H4
 

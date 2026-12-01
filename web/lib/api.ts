@@ -289,3 +289,53 @@ export async function critiquePattern(
   if (!response.ok) throw new Error(await parseError(response));
   return (await response.json()) as CritiqueResponse;
 }
+
+// ---- Taller: proyecto conversacional (api/proyectos.py) ----
+
+export type Proyecto = {
+  id: string;
+  version: number;
+  puede_deshacer: boolean;
+  puede_rehacer: boolean;
+  titulo: string;
+  talles: string[];
+  secciones: string[];
+  graficos: { id: string; tipo: string; nombre: string }[];
+  spec: GarmentSpec;
+  params: PatternParams;
+  receta: { talles: string | string[]; estilo: { papel: "A4" | "Letter" } };
+  respuesta?: { mensaje: string; acciones: unknown[]; modo: string };
+};
+
+export type Mensaje = { rol: "persona" | "asistente"; texto: string };
+
+async function json<T>(response: Response): Promise<T> {
+  if (!response.ok) throw new Error(await parseError(response));
+  return (await response.json()) as T;
+}
+
+const post = (path: string, body?: unknown) =>
+  fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+export const crearProyecto = (spec: GarmentSpec) =>
+  post("/proyectos", { spec }).then((r) => json<Proyecto>(r));
+export const verProyecto = (id: string) =>
+  fetch(`${API_URL}/proyectos/${id}`).then((r) => json<Proyecto>(r));
+export const mensajesProyecto = (id: string) =>
+  fetch(`${API_URL}/proyectos/${id}/mensajes`).then((r) => json<Mensaje[]>(r));
+export const enviarMensaje = (id: string, texto: string) =>
+  post(`/proyectos/${id}/mensajes`, { texto }).then((r) => json<Proyecto>(r));
+export const deshacerProyecto = (id: string) =>
+  post(`/proyectos/${id}/deshacer`).then((r) => json<Proyecto>(r));
+export const rehacerProyecto = (id: string) =>
+  post(`/proyectos/${id}/rehacer`).then((r) => json<Proyecto>(r));
+export const vistaUrl = (id: string, version: number) =>
+  `${API_URL}/proyectos/${id}/vista?v=${version}`;
+export const pdfUrl = (
+  id: string,
+  o: { lang: string; talles: string; modo: string; papel: string },
+) => `${API_URL}/proyectos/${id}/pdf?${new URLSearchParams(o)}`;
